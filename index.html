@@ -192,8 +192,7 @@
   </div>
 
   <script>
-    // Ganti dengan URL Web App (/exec) penuh hasil salinan dari deployment Versi 11
-    const API_URL = 'TEMPEL_URL_WEB_APP_VERSI_11_DI_SINI';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxP9WgG8bs60F3kpUPA3WVirrXZXoBakkQwOhCa4X4Ijt75y9AQqv3NpfnoY25heIB2ew/exec';
 
     let rows = [];
     let expandedFloors = new Set();
@@ -260,10 +259,6 @@
     }
 
     async function loadData() {
-      if (!API_URL || API_URL.includes('TEMPEL_URL_WEB_APP')) {
-        showBanner('Isi API_URL dengan URL Web App (/exec) dari deployment Versi 11 terlebih dahulu.', 'err');
-        return;
-      }
       showBanner('Memuat data checklist...', 'info');
       try {
         const res = await fetch(`${API_URL}?t=${Date.now()}`, { redirect: 'follow' });
@@ -348,7 +343,7 @@
       document.querySelectorAll('.summary-card').forEach(card => {
         card.addEventListener('click', () => {
           const fl = card.dataset.floor;
-          $('fFloor').value =$('fFloor').value === fl ? '' : fl;
+          $('fFloor').value = $('fFloor').value === fl ? '' : fl;
           expandedFloors.add(fl);
           renderAll();
         });
@@ -411,4 +406,271 @@
                     const isUploading = uploadControllers.has(r.ID);
                     const imgSrc = toDisplayPhotoUrl(r.DOKUMENTASI);
                     const photoHtml = isUploading
-                      ? `<div class="upload-progress"><span>Upload...</span><button class="cancel-btn" data-cancel-id="${esc(r.ID)}">Batal
+                      ? `<div class="upload-progress"><span>Upload...</span><button class="cancel-btn" data-cancel-id="${esc(r.ID)}">Batal</button></div>`
+                      : r.DOKUMENTASI
+                        ? `<div class="photo-cell"><div class="thumb-wrap"><img src="${esc(imgSrc)}" alt="Foto ${esc(r.ID)}" data-preview-id="${esc(r.ID)}" onerror="this.style.opacity=0.35" /><button class="del-photo-btn" title="Hapus foto" data-del-id="${esc(r.ID)}">×</button></div><button data-upload-id="${esc(r.ID)}">Ganti Foto</button></div>`
+                        : `<div class="photo-cell"><button data-upload-id="${esc(r.ID)}">+ Foto</button></div>`;
+
+                    return `
+                      <tr data-id="${esc(r.ID)}">
+                        <td><input type="checkbox" class="chk-done" data-id="${esc(r.ID)}" ${checked} /></td>
+                        <td>${esc(r.Disiplin)}</td>
+                        <td>${esc(r.ItemPekerjaan)}</td>
+                        <td><span class="badge ${statusClass(r.Status)}" data-cycle-id="${esc(r.ID)}">${esc(r.Status)}</span></td>
+                        <td><input type="date" class="inp-date" data-id="${esc(r.ID)}" value="${esc(r.TanggalSelesai.slice(0, 10))}" /></td>
+                        <td><input type="text" class="inp-note" data-id="${esc(r.ID)}" value="${esc(r.Catatan)}" placeholder="Catatan" /></td>
+                        <td>${photoHtml}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+
+          return `
+            <div class="room-card">
+              <div class="room-header">
+                <div><span class="room-title">${esc(namaRuang)}</span> <span class="room-code">No. ${esc(noRuang)}</span></div>
+                <div class="room-meta">
+                  <span>${rmDone} / ${rmRows.length} selesai</span>
+                  <span class="pct-pill">${rmPct}%</span>
+                  <button data-toggle-room="${esc(fullRoomKey)}">${isRoomOpen ? 'Kecilkan' : 'Buka'}</button>
+                </div>
+              </div>
+              ${rowsHtml}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="floor-card">
+            <div class="floor-header">
+              <div><strong>${esc(fl)}</strong> <span style="opacity:.85;margin-left:8px;font-size:.88rem">${roomKeys.length} ruangan • ${flDone} / ${flRows.length} selesai (${flPct}%)</span></div>
+              <button class="ghost" data-toggle-floor="${esc(fl)}">${isFloorOpen ? 'Ringkas Lantai' : 'Buka Lantai'}</button>
+            </div>
+            ${roomsHtml}
+          </div>
+        `;
+      }).join('');
+
+      bindEvents();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('[data-toggle-floor]').forEach(btn => {
+        btn.onclick = () => {
+          const fl = btn.dataset.toggleFloor;
+          if (expandedFloors.has(fl)) expandedFloors.delete(fl); else expandedFloors.add(fl);
+          renderDashboard();
+        };
+      });
+
+      document.querySelectorAll('[data-toggle-room]').forEach(btn => {
+        btn.onclick = () => {
+          const rk = btn.dataset.toggleRoom;
+          if (expandedRooms.has(rk)) expandedRooms.delete(rk); else expandedRooms.add(rk);
+          renderDashboard();
+        };
+      });
+
+      document.querySelectorAll('.chk-done').forEach(chk => {
+        chk.onchange = async () => {
+          const row = rows.find(r => r.ID === chk.dataset.id);
+          if (!row) return;
+          row.Status = chk.checked ? 'Selesai' : 'Belum Selesai';
+          if (chk.checked && !row.TanggalSelesai) row.TanggalSelesai = new Date().toISOString().slice(0, 10);
+          renderSummary();
+          renderDashboard();
+          await saveRow(row);
+        };
+      });
+
+      document.querySelectorAll('[data-cycle-id]').forEach(el => {
+        el.onclick = async () => {
+          const row = rows.find(r => r.ID === el.dataset.cycleId);
+          if (!row) return;
+          row.Status = nextStatus(row.Status);
+          if (row.Status === 'Selesai' && !row.TanggalSelesai) row.TanggalSelesai = new Date().toISOString().slice(0, 10);
+          renderSummary();
+          renderDashboard();
+          await saveRow(row);
+        };
+      });
+
+      document.querySelectorAll('.inp-date').forEach(inp => {
+        inp.onchange = async () => {
+          const row = rows.find(r => r.ID === inp.dataset.id);
+          if (!row) return;
+          row.TanggalSelesai = inp.value;
+          await saveRow(row);
+        };
+      });
+
+      document.querySelectorAll('.inp-note').forEach(inp => {
+        inp.onchange = async () => {
+          const row = rows.find(r => r.ID === inp.dataset.id);
+          if (!row) return;
+          row.Catatan = inp.value;
+          await saveRow(row);
+        };
+      });
+
+      document.querySelectorAll('[data-upload-id]').forEach(btn => {
+        btn.onclick = () => {
+          activeUploadTargetId = btn.dataset.uploadId;
+          $('photoFileInput').value = '';
+          $('photoFileInput').click();
+        };
+      });
+
+      document.querySelectorAll('[data-cancel-id]').forEach(btn => {
+        btn.onclick = () => uploadControllers.get(btn.dataset.cancelId)?.abort();
+      });
+
+      document.querySelectorAll('[data-del-id]').forEach(btn => {
+        btn.onclick = async () => {
+          const id = btn.dataset.delId;
+          const row = rows.find(r => r.ID === id);
+          if (!row) return;
+          try {
+            showBanner(`Menghapus foto ${id}...`, 'info');
+            await postApi({ action: 'delete_photo', ID: id });
+            row.DOKUMENTASI = '';
+            renderDashboard();
+            showBanner(`Foto ${id} dihapus.`, 'ok');
+          } catch (err) {
+            showBanner(`Gagal hapus foto: ${err.message}`, 'err');
+          }
+        };
+      });
+
+      document.querySelectorAll('[data-preview-id]').forEach(img => {
+        img.onclick = () => {
+          const row = rows.find(r => r.ID === img.dataset.previewId);
+          if (!row || !row.DOKUMENTASI) return;
+          $('previewTitle').textContent = `${row.ID} — ${row.ItemPekerjaan}`;
+          $('previewImg').src = toDisplayPhotoUrl(row.DOKUMENTASI);
+          $('previewDriveLink').href = row.DOKUMENTASI;
+          $('previewModal').classList.add('open');
+        };
+      });
+    }
+
+    async function saveRow(row) {
+      try {
+        await postApi({ ID: row.ID, Status: row.Status, 'Tanggal Selesai': row.TanggalSelesai, Catatan: row.Catatan });
+      } catch (err) {
+        showBanner(`Gagal menyimpan ${row.ID}: ${err.message}`, 'err');
+      }
+    }
+
+    async function compressImage(file, maxWidth = 1280, quality = 0.78) {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, maxWidth / bitmap.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/jpeg', quality).split(',')[1];
+    }
+
+    $('photoFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      const id = activeUploadTargetId;
+      if (!file || !id) return;
+
+      const row = rows.find(r => r.ID === id);
+      if (!row) return;
+
+      const controller = new AbortController();
+      uploadControllers.set(id, controller);
+      renderDashboard();
+
+      try {
+        showBanner(`Mengompres & mengunggah foto ${id}...`, 'info');
+        const base64 = await compressImage(file);
+        const resp = await postApi({
+          action: 'upload_photo',
+          ID: id,
+          fileName: `${id}_${Date.now()}.jpg`,
+          mimeType: 'image/jpeg',
+          base64
+        }, controller.signal);
+
+        row.DOKUMENTASI = resp.fotoUrl || row.DOKUMENTASI;
+        showBanner(`Foto ${id} tersimpan (Baris ${resp.rowNum ?? '-'}, Kolom ${resp.fotoCol ?? '-'}).`, 'ok');
+      } catch (err) {
+        showBanner(err.name === 'AbortError' ? `Upload foto ${id} dibatalkan.` : `Gagal upload foto ${id}: ${err.message}`, err.name === 'AbortError' ? 'info' : 'err');
+      } finally {
+        uploadControllers.delete(id);
+        renderDashboard();
+      }
+    });
+
+    async function exportExcel() {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Matrix Monitoring');
+      const filtered = getFilteredRows();
+
+      ws.addRow(['ID', 'Lantai', 'No. Ruangan', 'Nama Ruangan', 'Disiplin', 'Item Pekerjaan', 'Status', 'Tanggal Selesai', 'Catatan', 'DOKUMENTASI', 'Cek']);
+      filtered.forEach(r => {
+        const row = ws.addRow([r.ID, r.Lantai, r.NoRuangan, r.NamaRuangan, r.Disiplin, r.ItemPekerjaan, r.Status, r.TanggalSelesai, r.Catatan, r.DOKUMENTASI, r.Status === 'Selesai' ? '√' : '']);
+        if (r.Status === 'Selesai') row.getCell(7).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+      });
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Monitoring_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function openGallery() {
+      const saved = rows.filter(r => r.DOKUMENTASI);
+      $('galleryGrid').innerHTML = saved.length
+        ? saved.map(r => `<div class="gallery-item"><img src="${esc(toDisplayPhotoUrl(r.DOKUMENTASI))}" alt="${esc(r.ID)}" data-preview-id="${esc(r.ID)}" /><div style="margin-top:6px;font-weight:700">${esc(r.ID)}</div><div>${esc(r.NamaRuangan)} — ${esc(r.ItemPekerjaan)}</div></div>`).join('')
+        : '<p>Belum ada foto tersimpan.</p>';
+
+      $('galleryGrid').querySelectorAll('[data-preview-id]').forEach(img => {
+        img.onclick = () => {
+          const row = rows.find(r => r.ID === img.dataset.previewId);
+          if (!row) return;
+          $('previewTitle').textContent = `${row.ID} — ${row.ItemPekerjaan}`;
+          $('previewImg').src = toDisplayPhotoUrl(row.DOKUMENTASI);
+          $('previewDriveLink').href = row.DOKUMENTASI;
+          $('previewModal').classList.add('open');
+        };
+      });
+      $('galleryModal').classList.add('open');
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function renderAll() { renderSummary(); renderDashboard(); }
+
+    ['qSearch', 'fFloor', 'fRoom', 'fDiscipline', 'fStatus'].forEach(id => {
+      $(id).addEventListener('input', renderDashboard);
+      $(id).addEventListener('change', renderDashboard);
+    });
+
+    $('btnRefresh').onclick = loadData;
+    $('btnExport').onclick = exportExcel;
+    $('btnGallery').onclick = openGallery;
+    $('btnClosePreview').onclick = () => $('previewModal').classList.remove('open');
+    $('btnCloseGallery').onclick = () => $('galleryModal').classList.remove('open');
+
+    $('btnExpandAll').onclick = () => {
+      rows.forEach(r => { expandedFloors.add(r.Lantai); expandedRooms.add(`${r.Lantai}||${r.NoRuangan}||${r.NamaRuangan}`); });
+      renderDashboard();
+    };
+    $('btnCollapseAll').onclick = () => { expandedFloors.clear(); expandedRooms.clear(); renderDashboard(); };
+
+    loadData();
+  </script>
+</body>
+</html>
