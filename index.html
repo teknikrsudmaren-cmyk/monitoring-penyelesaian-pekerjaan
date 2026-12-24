@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
   <title>Project Monitoring Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
@@ -151,3 +152,791 @@
     .status-banner.info { background: #dbeafe; color: #1e40af; }
     .status-banner.ok { background: var(--green-bg); color: #166534; }
     .status-banner.err { background: var(--red-bg); color: #991b1b; }
+
+    .floor-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .floor-header {
+      background: var(--navy);
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .room-card {
+      border-top: 1px solid var(--line);
+    }
+    .room-header {
+      padding: 10px 16px;
+      background: #f8fafc;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .room-title { font-weight: 700; }
+    .room-code { color: var(--muted); font-size: 0.85rem; }
+    .room-meta { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      border-top: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+    }
+    .badge.done { background: var(--green-bg); color: var(--green); }
+    .badge.todo { background: var(--red-bg); color: var(--red); }
+    .badge.prog { background: var(--amber-bg); color: var(--amber); }
+
+    .photo-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 150px;
+    }
+    .thumb-wrap {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      flex: 0 0 48px;
+    }
+    .thumb-wrap img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      cursor: pointer;
+      display: block;
+    }
+    .del-photo-btn {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border-radius: 999px;
+      background: var(--red);
+      color: #fff;
+      font-size: 11px;
+      line-height: 18px;
+      text-align: center;
+    }
+    .upload-progress {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.76rem;
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .cancel-btn {
+      padding: 2px 6px;
+      font-size: 0.72rem;
+      background: var(--red-bg);
+      color: var(--red);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: #fff;
+      border-radius: 12px;
+      max-width: 820px;
+      width: 100%;
+      max-height: 90vh;
+      overflow: auto;
+      padding: 16px;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+    .modal-card img.full-preview {
+      width: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #0f172a;
+    }
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 10px;
+    }
+    .gallery-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.78rem;
+    }
+    .gallery-item img {
+      width: 100%;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Project Monitoring Dashboard</h1>
+    <div class="toolbar">
+      <button class="ghost" id="btnGallery">Foto tersimpan</button>
+      <button class="ghost" id="btnExpandAll">Buka Semua Ruang</button>
+      <button class="ghost" id="btnCollapseAll">Kecilkan Semua Ruang</button>
+      <button class="primary" id="btnRefresh">Refresh</button>
+      <button class="success" id="btnExport">Export Excel (.xlsx)</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="statusBanner" class="status-banner"></div>
+    <section id="summaryGrid" class="summary-grid"></section>
+
+    <section class="filters">
+      <input id="qSearch" type="text" placeholder="Cari ruangan, lantai, disiplin, item, atau catatan" />
+      <select id="fFloor"><option value="">Semua Lantai</option></select>
+      <select id="fRoom"><option value="">Semua Ruangan</option></select>
+      <select id="fDiscipline"><option value="">Semua Disiplin</option></select>
+      <select id="fStatus">
+        <option value="">Semua Status</option>
+        <option value="Selesai">Selesai</option>
+        <option value="Proses">Proses</option>
+        <option value="Belum Selesai">Belum Selesai</option>
+      </select>
+    </section>
+
+    <section id="dashboardContent"></section>
+  </main>
+
+  <input id="photoFileInput" type="file" accept="image/*" style="display:none" />
+
+  <div id="previewModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong id="previewTitle">Preview Foto</strong>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <a id="previewDriveLink" href="#" target="_blank" rel="noopener">Buka Link</a>
+          <button id="btnClosePreview">Tutup</button>
+        </div>
+      </div>
+      <img id="previewImg" class="full-preview" alt="Preview dokumentasi" />
+    </div>
+  </div>
+
+  <div id="galleryModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong>Foto Tersimpan</strong>
+        <button id="btnCloseGallery">Tutup</button>
+      </div>
+      <div id="galleryGrid" class="gallery-grid"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwCznCOedKn92r-V2KZ3yjDIne_81qD7Mhafjep-1sbhZbRsdwueLWjHtV25PYvgVdy/exec';
+
+    let rows = [];
+    let expandedFloors = new Set();
+    let expandedRooms = new Set();
+    let activeUploadTargetId = null;
+    const uploadControllers = new Map();
+
+    const $ = (id) => document.getElementById(id);
+
+    function showBanner(msg, type = 'info') {
+      const el = $('statusBanner');
+      el.textContent = msg;
+      el.className = `status-banner show ${type}`;
+    }
+
+    function hideBanner() {
+      $('statusBanner').className = 'status-banner';
+    }
+
+    function extractDriveId(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      const m1 = s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (m1) return m1[1];
+      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m2) return m2[1];
+      return '';
+    }
+
+    function toDisplayPhotoUrl(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      const id = extractDriveId(s);
+      if (id) return `https://lh3.googleusercontent.com/d/${id}`;
+      return s;
+    }
+
+    function normalizeRow(raw) {
+      const docUrl = String(raw.DOKUMENTASI ?? raw.Dokumentasi ?? raw.dokumentasi ?? raw.FOTO ?? '').trim();
+      return {
+        ID: String(raw.ID ?? raw.id ?? '').trim(),
+        Lantai: String(raw.Lantai ?? '').trim(),
+        NoRuangan: String(raw['No. Ruangan'] ?? raw.NoRuangan ?? '').trim(),
+        NamaRuangan: String(raw['Nama Ruangan'] ?? raw.NamaRuangan ?? '').trim(),
+        Disiplin: String(raw.Disiplin ?? '').trim(),
+        ItemPekerjaan: String(raw['Item Pekerjaan'] ?? raw.ItemPekerjaan ?? '').trim(),
+        Status: String(raw.Status ?? 'Belum Selesai').trim() || 'Belum Selesai',
+        TanggalSelesai: String(raw['Tanggal Selesai'] ?? '').trim(),
+        Catatan: String(raw.Catatan ?? '').trim(),
+        DOKUMENTASI: docUrl
+      };
+    }
+
+    async function postApi(payload, signal = null) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow',
+        signal
+      });
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`Respons bukan JSON: ${text.slice(0, 180)}`);
+      }
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    async function loadData() {
+      showBanner('Memuat data checklist...', 'info');
+      try {
+        const res = await fetch(`${API_URL}?t=${Date.now()}`, { redirect: 'follow' });
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error(`Respons GET bukan JSON: ${text.slice(0, 180)}`);
+        }
+        if (!data.ok) throw new Error(data.error || 'Gagal memuat data');
+
+        rows = (data.rows || []).map(normalizeRow).filter(r => r.ID);
+        populateFilters();
+
+        if (expandedFloors.size === 0 && rows.length > 0) {
+          expandedFloors.add(rows[0].Lantai);
+          expandedRooms.add(`${rows[0].Lantai}||${rows[0].NoRuangan}||${rows[0].NamaRuangan}`);
+        }
+
+        renderAll();
+        showBanner(`Sinkronisasi selesai (${rows.length} item).`, 'ok');
+        setTimeout(hideBanner, 2500);
+      } catch (err) {
+        showBanner(`Gagal memuat data: ${err.message}`, 'err');
+      }
+    }
+
+    function populateFilters() {
+      const floors = [...new Set(rows.map(r => r.Lantai).filter(Boolean))];
+      const rooms = [...new Set(rows.map(r => r.NamaRuangan).filter(Boolean))];
+      const disciplines = [...new Set(rows.map(r => r.Disiplin).filter(Boolean))];
+
+      const curFloor = $('fFloor').value;
+      const curRoom = $('fRoom').value;
+      const curDisc = $('fDiscipline').value;
+
+      $('fFloor').innerHTML = '<option value="">Semua Lantai</option>' +
+        floors.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+      $('fRoom').innerHTML = '<option value="">Semua Ruangan</option>' +
+        rooms.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
+      $('fDiscipline').innerHTML = '<option value="">Semua Disiplin</option>' +
+        disciplines.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+
+      $('fFloor').value = curFloor;
+      $('fRoom').value = curRoom;
+      $('fDiscipline').value = curDisc;
+    }
+
+    function getFilteredRows() {
+      const q = $('qSearch').value.trim().toLowerCase();
+      const fl = $('fFloor').value;
+      const rm = $('fRoom').value;
+      const ds = $('fDiscipline').value;
+      const st = $('fStatus').value;
+
+      return rows.filter(r => {
+        if (fl && r.Lantai !== fl) return false;
+        if (rm && r.NamaRuangan !== rm) return false;
+        if (ds && r.Disiplin !== ds) return false;
+        if (st && r.Status !== st) return false;
+        if (q) {
+          const hay = `${r.ID} ${r.Lantai} ${r.NoRuangan} ${r.NamaRuangan} ${r.Disiplin} ${r.ItemPekerjaan} ${r.Catatan}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderSummary() {
+      const floors = [...new Set(rows.map(r => r.Lantai).filter(Boolean))];
+      $('summaryGrid').innerHTML = floors.map(fl => {
+        const list = rows.filter(r => r.Lantai === fl);
+        const done = list.filter(r => r.Status === 'Selesai').length;
+        const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+        const roomCount = new Set(list.map(r => `${r.NoRuangan}||${r.NamaRuangan}`)).size;
+        return `
+          <div class="summary-card" data-floor="${esc(fl)}">
+            <div class="row">
+              <span>${esc(fl)}</span>
+              <span class="pct-pill">${pct}%</span>
+            </div>
+            <div class="sub">${roomCount} ruangan • ${done} / ${list.length} selesai</div>
+            <div class="bar"><i style="width:${pct}%"></i></div>
+          </div>
+        `;
+      }).join('');
+
+      document.querySelectorAll('.summary-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const fl = card.dataset.floor;
+          $('fFloor').value = $('fFloor').value === fl ? '' : fl;
+          expandedFloors.add(fl);
+          renderAll();
+        });
+      });
+    }
+
+    function statusClass(status) {
+      if (status === 'Selesai') return 'done';
+      if (status === 'Proses') return 'prog';
+      return 'todo';
+    }
+
+    function nextStatus(status) {
+      if (status === 'Belum Selesai') return 'Proses';
+      if (status === 'Proses') return 'Selesai';
+      return 'Belum Selesai';
+    }
+
+    function renderDashboard() {
+      const filtered = getFilteredRows();
+      const floors = [...new Set(filtered.map(r => r.Lantai).filter(Boolean))];
+
+      if (!floors.length) {
+        $('dashboardContent').innerHTML = '<div class="floor-card" style="padding:18px">Tidak ada data yang cocok dengan filter.</div>';
+        return;
+      }
+
+      $('dashboardContent').innerHTML = floors.map(fl => {
+        const flRows = filtered.filter(r => r.Lantai === fl);
+        const flDone = flRows.filter(r => r.Status === 'Selesai').length;
+        const flPct = flRows.length ? Math.round((flDone / flRows.length) * 100) : 0;
+        const isFloorOpen = expandedFloors.has(fl) || Boolean($('qSearch').value.trim());
+
+        const roomKeys = [...new Set(flRows.map(r => `${r.NoRuangan}||${r.NamaRuangan}`))];
+        const roomsHtml = !isFloorOpen ? '' : roomKeys.map(rk => {
+          const [noRuang, namaRuang] = rk.split('||');
+          const rmRows = flRows.filter(r => `${r.NoRuangan}||${r.NamaRuangan}` === rk);
+          const rmDone = rmRows.filter(r => r.Status === 'Selesai').length;
+          const rmPct = rmRows.length ? Math.round((rmDone / rmRows.length) * 100) : 0;
+          const fullRoomKey = `${fl}||${rk}`;
+          const isRoomOpen = expandedRooms.has(fullRoomKey) || Boolean($('qSearch').value.trim());
+
+          const rowsHtml = !isRoomOpen ? '' : `
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:44px">Cek</th>
+                    <th>Disiplin</th>
+                    <th>Item Pekerjaan</th>
+                    <th>Status</th>
+                    <th>Tanggal Selesai</th>
+                    <th>Catatan</th>
+                    <th>Foto Lapangan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rmRows.map(r => {
+                    const checked = r.Status === 'Selesai' ? 'checked' : '';
+                    const isUploading = uploadControllers.has(r.ID);
+                    const imgSrc = toDisplayPhotoUrl(r.DOKUMENTASI);
+                    const photoHtml = isUploading
+                      ? `<div class="upload-progress">
+                           <span>Upload...</span>
+                           <button class="cancel-btn" data-cancel-id="${esc(r.ID)}">Batal</button>
+                         </div>`
+                      : r.DOKUMENTASI
+                        ? `<div class="photo-cell">
+                             <div class="thumb-wrap">
+                               <img src="${esc(imgSrc)}" alt="Foto ${esc(r.ID)}" data-preview-id="${esc(r.ID)}" onerror="this.style.opacity=0.35" />
+                               <button class="del-photo-btn" title="Hapus foto" data-del-id="${esc(r.ID)}">×</button>
+                             </div>
+                             <button data-upload-id="${esc(r.ID)}">Ganti Foto</button>
+                           </div>`
+                        : `<div class="photo-cell">
+                             <button data-upload-id="${esc(r.ID)}">+ Foto</button>
+                           </div>`;
+
+                    return `
+                      <tr data-id="${esc(r.ID)}">
+                        <td><input type="checkbox" class="chk-done" data-id="${esc(r.ID)}" ${checked} /></td>
+                        <td>${esc(r.Disiplin)}</td>
+                        <td>${esc(r.ItemPekerjaan)}</td>
+                        <td><span class="badge ${statusClass(r.Status)}" data-cycle-id="${esc(r.ID)}">${esc(r.Status)}</span></td>
+                        <td><input type="date" class="inp-date" data-id="${esc(r.ID)}" value="${esc(r.TanggalSelesai.slice(0, 10))}" /></td>
+                        <td><input type="text" class="inp-note" data-id="${esc(r.ID)}" value="${esc(r.Catatan)}" placeholder="Catatan" /></td>
+                        <td>${photoHtml}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          `;
+
+          return `
+            <div class="room-card">
+              <div class="room-header">
+                <div>
+                  <span class="room-title">${esc(namaRuang)}</span>
+                  <span class="room-code">No. ${esc(noRuang)}</span>
+                </div>
+                <div class="room-meta">
+                  <span>${rmDone} / ${rmRows.length} selesai</span>
+                  <span class="pct-pill">${rmPct}%</span>
+                  <button data-toggle-room="${esc(fullRoomKey)}">${isRoomOpen ? 'Kecilkan' : 'Buka'}</button>
+                </div>
+              </div>
+              ${rowsHtml}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="floor-card">
+            <div class="floor-header">
+              <div>
+                <strong>${esc(fl)}</strong>
+                <span style="opacity:.85;margin-left:8px;font-size:.88rem">${roomKeys.length} ruangan • ${flDone} / ${flRows.length} selesai (${flPct}%)</span>
+              </div>
+              <button class="ghost" data-toggle-floor="${esc(fl)}">${isFloorOpen ? 'Ringkas Lantai' : 'Buka Lantai'}</button>
+            </div>
+            ${roomsHtml}
+          </div>
+        `;
+      }).join('');
+
+      bindEvents();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('[data-toggle-floor]').forEach(btn => {
+        btn.onclick = () => {
+          const fl = btn.dataset.toggleFloor;
+          if (expandedFloors.has(fl)) expandedFloors.delete(fl);
+          else expandedFloors.add(fl);
+          renderDashboard();
+        };
+      });
+
+      document.querySelectorAll('[data-toggle-room]').forEach(btn => {
+        btn.onclick = () => {
+          const rk = btn.dataset.toggleRoom;
+          if (expandedRooms.has(rk)) expandedRooms.delete(rk);
+          else expandedRooms.add(rk);
+          renderDashboard();
+        };
+      });
+
+      document.querySelectorAll('.chk-done').forEach(chk => {
+        chk.onchange = async () => {
+          const row = rows.find(r => r.ID === chk.dataset.id);
+          if (!row) return;
+          row.Status = chk.checked ? 'Selesai' : 'Belum Selesai';
+          if (chk.checked && !row.TanggalSelesai) {
+            row.TanggalSelesai = new Date().toISOString().slice(0, 10);
+          }
+          renderSummary();
+          renderDashboard();
+          await saveRow(row);
+        };
+      });
+
+      document.querySelectorAll('[data-cycle-id]').forEach(el => {
+        el.onclick = async () => {
+          const row = rows.find(r => r.ID === el.dataset.cycleId);
+          if (!row) return;
+          row.Status = nextStatus(row.Status);
+          if (row.Status === 'Selesai' && !row.TanggalSelesai) {
+            row.TanggalSelesai = new Date().toISOString().slice(0, 10);
+          }
+          renderSummary();
+          renderDashboard();
+          await saveRow(row);
+        };
+      });
+
+      document.querySelectorAll('.inp-date').forEach(inp => {
+        inp.onchange = async () => {
+          const row = rows.find(r => r.ID === inp.dataset.id);
+          if (!row) return;
+          row.TanggalSelesai = inp.value;
+          await saveRow(row);
+        };
+      });
+
+      document.querySelectorAll('.inp-note').forEach(inp => {
+        inp.onchange = async () => {
+          const row = rows.find(r => r.ID === inp.dataset.id);
+          if (!row) return;
+          row.Catatan = inp.value;
+          await saveRow(row);
+        };
+      });
+
+      document.querySelectorAll('[data-upload-id]').forEach(btn => {
+        btn.onclick = () => {
+          activeUploadTargetId = btn.dataset.uploadId;
+          $('photoFileInput').value = '';
+          $('photoFileInput').click();
+        };
+      });
+
+      document.querySelectorAll('[data-cancel-id]').forEach(btn => {
+        btn.onclick = () => {
+          const ctrl = uploadControllers.get(btn.dataset.cancelId);
+          if (ctrl) ctrl.abort();
+        };
+      });
+
+      document.querySelectorAll('[data-del-id]').forEach(btn => {
+        btn.onclick = async () => {
+          const id = btn.dataset.delId;
+          const row = rows.find(r => r.ID === id);
+          if (!row) return;
+          try {
+            showBanner(`Menghapus foto ${id}...`, 'info');
+            await postApi({ action: 'delete_photo', ID: id });
+            row.DOKUMENTASI = '';
+            renderDashboard();
+            showBanner(`Foto ${id} dihapus.`, 'ok');
+          } catch (err) {
+            showBanner(`Gagal hapus foto: ${err.message}`, 'err');
+          }
+        };
+      });
+
+      document.querySelectorAll('[data-preview-id]').forEach(img => {
+        img.onclick = () => {
+          const row = rows.find(r => r.ID === img.dataset.previewId);
+          if (!row || !row.DOKUMENTASI) return;
+          $('previewTitle').textContent = `${row.ID} — ${row.ItemPekerjaan}`;
+          $('previewImg').src = toDisplayPhotoUrl(row.DOKUMENTASI);
+          $('previewDriveLink').href = row.DOKUMENTASI;
+          $('previewModal').classList.add('open');
+        };
+      });
+    }
+
+    async function saveRow(row) {
+      try {
+        await postApi({
+          ID: row.ID,
+          Status: row.Status,
+          'Tanggal Selesai': row.TanggalSelesai,
+          Catatan: row.Catatan
+        });
+      } catch (err) {
+        showBanner(`Gagal menyimpan ${row.ID}: ${err.message}`, 'err');
+      }
+    }
+
+    async function compressImage(file, maxWidth = 1280, quality = 0.78) {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, maxWidth / bitmap.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      return dataUrl.split(',')[1];
+    }
+
+    $('photoFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      const id = activeUploadTargetId;
+      if (!file || !id) return;
+
+      const row = rows.find(r => r.ID === id);
+      if (!row) return;
+
+      const controller = new AbortController();
+      uploadControllers.set(id, controller);
+      renderDashboard();
+
+      try {
+        showBanner(`Mengompres & mengunggah foto ${id}...`, 'info');
+        const base64 = await compressImage(file);
+        const resp = await postApi({
+          action: 'upload_photo',
+          ID: id,
+          fileName: `${id}_${Date.now()}.jpg`,
+          mimeType: 'image/jpeg',
+          base64
+        }, controller.signal);
+
+        row.DOKUMENTASI = resp.fotoUrl || row.DOKUMENTASI;
+        showBanner(`Foto ${id} tersimpan (Baris ${resp.rowNum ?? '-'}, Kolom ${resp.fotoCol ?? '-'}).`, 'ok');
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          showBanner(`Upload foto ${id} dibatalkan.`, 'info');
+        } else {
+          showBanner(`Gagal upload foto ${id}: ${err.message}`, 'err');
+        }
+      } finally {
+        uploadControllers.delete(id);
+        renderDashboard();
+      }
+    });
+
+    async function exportExcel() {
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Matrix Monitoring');
+      const filtered = getFilteredRows();
+
+      ws.addRow(['ID', 'Lantai', 'No. Ruangan', 'Nama Ruangan', 'Disiplin', 'Item Pekerjaan', 'Status', 'Tanggal Selesai', 'Catatan', 'DOKUMENTASI', 'Cek']);
+      filtered.forEach(r => {
+        const row = ws.addRow([
+          r.ID, r.Lantai, r.NoRuangan, r.NamaRuangan, r.Disiplin,
+          r.ItemPekerjaan, r.Status, r.TanggalSelesai, r.Catatan, r.DOKUMENTASI,
+          r.Status === 'Selesai' ? '√' : ''
+        ]);
+        if (r.Status === 'Selesai') {
+          row.getCell(7).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+        }
+      });
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Monitoring_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function openGallery() {
+      const saved = rows.filter(r => r.DOKUMENTASI);
+      $('galleryGrid').innerHTML = saved.length
+        ? saved.map(r => `
+            <div class="gallery-item">
+              <img src="${esc(toDisplayPhotoUrl(r.DOKUMENTASI))}" alt="${esc(r.ID)}" data-preview-id="${esc(r.ID)}" />
+              <div style="margin-top:6px;font-weight:700">${esc(r.ID)}</div>
+              <div>${esc(r.NamaRuangan)} — ${esc(r.ItemPekerjaan)}</div>
+            </div>
+          `).join('')
+        : '<p>Belum ada foto tersimpan.</p>';
+
+      $('galleryGrid').querySelectorAll('[data-preview-id]').forEach(img => {
+        img.onclick = () => {
+          const row = rows.find(r => r.ID === img.dataset.previewId);
+          if (!row) return;
+          $('previewTitle').textContent = `${row.ID} — ${row.ItemPekerjaan}`;
+          $('previewImg').src = toDisplayPhotoUrl(row.DOKUMENTASI);
+          $('previewDriveLink').href = row.DOKUMENTASI;
+          $('previewModal').classList.add('open');
+        };
+      });
+
+      $('galleryModal').classList.add('open');
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderDashboard();
+    }
+
+    ['qSearch', 'fFloor', 'fRoom', 'fDiscipline', 'fStatus'].forEach(id => {
+      $(id).addEventListener('input', renderDashboard);
+      $(id).addEventListener('change', renderDashboard);
+    });
+
+    $('btnRefresh').onclick = loadData;
+    $('btnExport').onclick = exportExcel;
+    $('btnGallery').onclick = openGallery;
+    $('btnClosePreview').onclick = () => $('previewModal').classList.remove('open');
+    $('btnCloseGallery').onclick = () => $('galleryModal').classList.remove('open');
+
+    $('btnExpandAll').onclick = () => {
+      rows.forEach(r => {
+        expandedFloors.add(r.Lantai);
+        expandedRooms.add(`${r.Lantai}||${r.NoRuangan}||${r.NamaRuangan}`);
+      });
+      renderDashboard();
+    };
+    $('btnCollapseAll').onclick = () => {
+      expandedFloors.clear();
+      expandedRooms.clear();
+      renderDashboard();
+    };
+
+    loadData();
+  </script>
+</body>
+</html>
