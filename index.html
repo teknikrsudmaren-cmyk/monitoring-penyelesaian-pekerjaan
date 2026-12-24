@@ -2,22 +2,514 @@
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Project Monitoring Real-Time</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
-    :root { --navy:#1e3a5f; --bg:#f1f5f9; --card:#ffffff; --border:#cbd5e1; --muted:#64748b; }
+    :root {
+      --navy: #1e3a5f;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --muted: #64748b;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+    }
     * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: var(--bg); color: #0f172a; }
-    header { background: var(--navy); color: #fff; padding: 18px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
-    .badge { background: rgba(255,255,255,.16); padding: 6px 12px; border-radius: 999px; font-size: 13px; }
-    .wrap { max-width: 1160px; margin: 20px auto; padding: 0 16px; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-    .card { background: var(--card); border-radius: 12px; padding: 16px; border: 1px solid #e2e8f0; }
-    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
-    .kpi-val { font-size: 28px; font-weight: 700; color: var(--navy); margin-top: 4px; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; align-items: center; }
-    input, select, button { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); font-size: 14px; background: #fff; }
-    button { background: var(--navy); color: #fff; border: none; cursor: pointer; font-weight: 600; }
-    button.secondary { background: #e2e8f0; color: #0f172a; }
-    .room { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom:
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: #0f172a;
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      background: rgba(255, 255, 255, 0.16);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+    }
+    .wrap {
+      max-width: 1160px;
+      margin: 20px auto;
+      padding: 0 16px 40px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      border: 1px solid #e2e8f0;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-val {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-top: 4px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+      align-items: center;
+    }
+    input, select, button {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 14px;
+      background: #fff;
+      color: #0f172a;
+    }
+    input[type="text"] {
+      min-width: 240px;
+      flex: 1 1 240px;
+    }
+    button {
+      background: var(--navy);
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { opacity: 0.92; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .room {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      border: 1px solid #e2e8f0;
+    }
+    .room-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .room-title {
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--navy);
+    }
+    .room-meta {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+    }
+    th, td {
+      padding: 9px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      font-size: 14px;
+      vertical-align: middle;
+    }
+    th {
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 600;
+    }
+    td input[type="text"], td select {
+      width: 100%;
+      min-width: 0;
+      padding: 7px 9px;
+      font-size: 13px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .pill.done { background: var(--ok-bg); color: var(--ok); }
+    .pill.open { background: var(--warn-bg); color: var(--warn); }
+    .msg {
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+    }
+    .msg.error {
+      border-color: #ef4444;
+      background: #fef2f2;
+      color: #991b1b;
+    }
+    @media (max-width: 640px) {
+      header { padding: 14px 16px; }
+      header h1 { font-size: 17px; }
+      .kpi-val { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Project Monitoring Dashboard</h1>
+    <div class="header-actions">
+      <span id="syncStatus" class="badge">Memuat...</span>
+      <button id="btnRefresh" class="secondary" type="button">Refresh</button>
+      <button id="btnExport" type="button">Export Excel (.xlsx)</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="kpis">
+      <div class="card">
+        <div class="kpi-label">Total Item</div>
+        <div id="kpiTotal" class="kpi-val">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Selesai</div>
+        <div id="kpiDone" class="kpi-val">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Belum Selesai</div>
+        <div id="kpiOpen" class="kpi-val">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Progress</div>
+        <div id="kpiPct" class="kpi-val">0%</div>
+      </div>
+    </section>
+
+    <section class="toolbar">
+      <input id="searchInput" type="text" placeholder="Cari ruangan, kategori, item, PIC, atau catatan..." />
+      <select id="roomFilter">
+        <option value="">Semua Ruangan</option>
+      </select>
+      <select id="statusFilter">
+        <option value="">Semua Status</option>
+        <option value="Selesai">Selesai</option>
+        <option value="Belum">Belum Selesai</option>
+      </select>
+    </section>
+
+    <section id="content">
+      <div class="msg">Mengambil data dari Google Sheets...</div>
+    </section>
+  </main>
+
+  <script>
+    // Ganti dengan URL Web App Google Apps Script (/exec) Anda
+    const API_URL = "PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE";
+
+    let allRows = [];
+    const savingIds = new Set();
+
+    const elStatus = document.getElementById("syncStatus");
+    const elContent = document.getElementById("content");
+    const elSearch = document.getElementById("searchInput");
+    const elRoom = document.getElementById("roomFilter");
+    const elStatusFilter = document.getElementById("statusFilter");
+
+    function setBadge(text, isError = false) {
+      elStatus.textContent = text;
+      elStatus.style.background = isError ? "rgba(239,68,68,0.35)" : "rgba(255,255,255,0.16)";
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function isDone(val) {
+      const s = String(val ?? "").trim().toLowerCase();
+      return s === "selesai" || s === "done" || s === "true" || s === "checked" || s === "1" || s === "ya";
+    }
+
+    function normalizeRow(raw, idx) {
+      return {
+        id: raw.id ?? raw.ID ?? raw.row ?? raw.rowIndex ?? (idx + 2),
+        ruangan: raw.ruangan ?? raw.Ruangan ?? raw.room ?? "Umum",
+        kategori: raw.kategori ?? raw.Kategori ?? raw.category ?? "-",
+        item: raw.item ?? raw.Item ?? raw.pekerjaan ?? raw.task ?? "",
+        target: raw.target ?? raw.Target ?? "",
+        status: isDone(raw.status ?? raw.Status) ? "Selesai" : "Belum",
+        pic: raw.pic ?? raw.PIC ?? raw.nama_pic ?? "",
+        catatan: raw.catatan ?? raw.Catatan ?? raw.notes ?? "",
+        updated_at: raw.updated_at ?? raw.Updated_At ?? raw.update ?? ""
+      };
+    }
+
+    function updateKpis(rows) {
+      const total = rows.length;
+      const done = rows.filter(r => r.status === "Selesai").length;
+      const open = total - done;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiDone").textContent = done;
+      document.getElementById("kpiOpen").textContent = open;
+      document.getElementById("kpiPct").textContent = pct + "%";
+    }
+
+    function populateRoomFilter(rows) {
+      const prev = elRoom.value;
+      const rooms = [...new Set(rows.map(r => r.ruangan).filter(Boolean))].sort();
+      elRoom.innerHTML = '<option value="">Semua Ruangan</option>' +
+        rooms.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+      if (rooms.includes(prev)) elRoom.value = prev;
+    }
+
+    function getFilteredRows() {
+      const q = elSearch.value.trim().toLowerCase();
+      const room = elRoom.value;
+      const status = elStatusFilter.value;
+
+      return allRows.filter(r => {
+        if (room && r.ruangan !== room) return false;
+        if (status && r.status !== status) return false;
+        if (!q) return true;
+        return [r.ruangan, r.kategori, r.item, r.pic, r.catatan]
+          .some(v => String(v ?? "").toLowerCase().includes(q));
+      });
+    }
+
+    function render() {
+      updateKpis(allRows);
+      const filtered = getFilteredRows();
+
+      if (!filtered.length) {
+        elContent.innerHTML = '<div class="msg">Tidak ada data yang cocok dengan filter.</div>';
+        return;
+      }
+
+      const grouped = new Map();
+      for (const row of filtered) {
+        if (!grouped.has(row.ruangan)) grouped.set(row.ruangan, []);
+        grouped.get(row.ruangan).push(row);
+      }
+
+      let html = "";
+      for (const [roomName, rows] of grouped.entries()) {
+        const doneCount = rows.filter(r => r.status === "Selesai").length;
+        html += `
+          <div class="room">
+            <div class="room-head">
+              <div class="room-title">${escapeHtml(roomName)}</div>
+              <div class="room-meta">${doneCount} / ${rows.length} selesai</div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th style="width:60px">Cek</th>
+                    <th style="width:140px">Kategori</th>
+                    <th>Item Pekerjaan</th>
+                    <th style="width:120px">Status</th>
+                    <th style="width:170px">Nama PIC</th>
+                    <th style="width:220px">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows.map(r => {
+                    const checked = r.status === "Selesai" ? "checked" : "";
+                    const pillClass = r.status === "Selesai" ? "done" : "open";
+                    const disabled = savingIds.has(String(r.id)) ? "disabled" : "";
+                    return `
+                      <tr data-id="${escapeHtml(r.id)}">
+                        <td>
+                          <input type="checkbox" class="row-check" ${checked} ${disabled} aria-label="Status ${escapeHtml(r.item)}" />
+                        </td>
+                        <td>${escapeHtml(r.kategori)}</td>
+                        <td>${escapeHtml(r.item)}</td>
+                        <td><span class="pill ${pillClass}">${escapeHtml(r.status)}</span></td>
+                        <td>
+                          <input type="text" class="row-pic" value="${escapeHtml(r.pic)}" placeholder="Nama PIC" ${disabled} />
+                        </td>
+                        <td>
+                          <input type="text" class="row-notes" value="${escapeHtml(r.catatan)}" placeholder="Catatan" ${disabled} />
+                        </td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      elContent.innerHTML = html;
+      bindRowEvents();
+    }
+
+    async function syncRow(row) {
+      const key = String(row.id);
+      savingIds.add(key);
+      setBadge("Menyimpan...");
+
+      try {
+        if (!API_URL || API_URL.includes("PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE")) {
+          throw new Error("API_URL belum diisi");
+        }
+
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "update",
+            id: row.id,
+            status: row.status,
+            pic: row.pic,
+            catatan: row.catatan
+          })
+        });
+
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json().catch(() => ({}));
+        if (data && data.ok === false) throw new Error(data.error || "Gagal update");
+
+        row.updated_at = new Date().toISOString();
+        setBadge("Tersinkron");
+      } catch (err) {
+        console.error(err);
+        setBadge("Gagal simpan: " + err.message, true);
+      } finally {
+        savingIds.delete(key);
+        render();
+      }
+    }
+
+    function bindRowEvents() {
+      elContent.querySelectorAll("tbody tr").forEach(tr => {
+        const id = tr.getAttribute("data-id");
+        const row = allRows.find(r => String(r.id) === String(id));
+        if (!row) return;
+
+        const chk = tr.querySelector(".row-check");
+        const picInput = tr.querySelector(".row-pic");
+        const notesInput = tr.querySelector(".row-notes");
+
+        chk.addEventListener("change", () => {
+          row.status = chk.checked ? "Selesai" : "Belum";
+          syncRow(row);
+        });
+
+        const handleTextCommit = () => {
+          const nextPic = picInput.value.trim();
+          const nextNotes = notesInput.value.trim();
+          if (nextPic === row.pic && nextNotes === row.catatan) return;
+          row.pic = nextPic;
+          row.catatan = nextNotes;
+          syncRow(row);
+        };
+
+        picInput.addEventListener("change", handleTextCommit);
+        notesInput.addEventListener("change", handleTextCommit);
+      });
+    }
+
+    async function loadData() {
+      setBadge("Memuat...");
+      try {
+        if (!API_URL || API_URL.includes("PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE")) {
+          throw new Error("API_URL belum diisi di index.html");
+        }
+
+        const res = await fetch(API_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+
+        const data = await res.json();
+        const rawRows = Array.isArray(data) ? data : (data.rows || data.data || []);
+        allRows = rawRows.map(normalizeRow);
+
+        populateRoomFilter(allRows);
+        render();
+        setBadge("Terhubung (" + allRows.length + " item)");
+      } catch (err) {
+        console.error(err);
+        setBadge("Error API", true);
+        elContent.innerHTML = `
+          <div class="msg error">
+            Gagal memuat data dari Google Sheets: <strong>${escapeHtml(err.message)}</strong><br />
+            Pastikan deployment Apps Script berstatus <strong>Anyone</strong> dan URL berakhiran <code>/exec</code>.
+          </div>
+        `;
+      }
+    }
+
+    function exportExcel() {
+      if (typeof XLSX === "undefined") {
+        alert("Library SheetJS belum termuat.");
+        return;
+      }
+      const rows = getFilteredRows().map(r => ({
+        ID: r.id,
+        Ruangan: r.ruangan,
+        Kategori: r.kategori,
+        Item: r.item,
+        Status: r.status,
+        PIC: r.pic,
+        Catatan: r.catatan,
+        Update: r.updated_at
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Checklist_Detail");
+      XLSX.writeFile(wb, "monitoring-pekerjaan.xlsx");
+    }
+
+    document.getElementById("btnRefresh").addEventListener("click", loadData);
+    document.getElementById("btnExport").addEventListener("click", exportExcel);
+    elSearch.addEventListener("input", render);
+    elRoom.addEventListener("change", render);
+    elStatusFilter.addEventListener("change", render);
+
+    loadData();
+  </script>
+</body>
+</html>
