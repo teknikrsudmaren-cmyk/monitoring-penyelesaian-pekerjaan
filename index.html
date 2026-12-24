@@ -9,6 +9,7 @@
   <style>
     :root {
       --navy: #1e3a5f;
+      --navy-2: #0f2942;
       --bg: #f1f5f9;
       --card: #ffffff;
       --border: #cbd5e1;
@@ -34,6 +35,10 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
     }
     header h1 {
       margin: 0;
@@ -53,9 +58,9 @@
       font-size: 13px;
     }
     .wrap {
-      max-width: 1160px;
+      max-width: 1220px;
       margin: 20px auto;
-      padding: 0 16px 40px;
+      padding: 0 16px 48px;
     }
     .kpis {
       display: grid;
@@ -80,6 +85,66 @@
       font-weight: 700;
       color: var(--navy);
       margin-top: 4px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--navy), #16a34a);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .summary-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy-2);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .summary-row {
+      margin-bottom: 10px;
+    }
+    .summary-row:last-child {
+      margin-bottom: 0;
+    }
+    .summary-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+    .summary-meta strong {
+      color: #0f172a;
+    }
+    .summary-meta span {
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .mini-track {
+      width: 100%;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .mini-fill {
+      height: 100%;
+      background: #16a34a;
+      border-radius: 999px;
     }
     .toolbar {
       display: flex;
@@ -113,29 +178,80 @@
       background: #e2e8f0;
       color: #0f172a;
     }
+    button.ghost {
+      background: #f8fafc;
+      color: var(--navy);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      font-size: 12px;
+    }
     .room {
       background: var(--card);
       border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
       border: 1px solid #e2e8f0;
     }
     .room-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      margin-bottom: 10px;
+      gap: 12px;
       flex-wrap: wrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    .room-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .caret {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: #eff6ff;
+      color: var(--navy);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+    .room.collapsed .caret {
+      transform: rotate(-90deg);
     }
     .room-title {
       font-weight: 700;
-      font-size: 16px;
+      font-size: 15px;
       color: var(--navy);
     }
     .room-meta {
-      font-size: 13px;
+      font-size: 12px;
       color: var(--muted);
+    }
+    .room-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .room-pct {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ok);
+      background: var(--ok-bg);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .room-body {
+      margin-top: 12px;
+    }
+    .room.collapsed .room-body {
+      display: none;
     }
     .table-wrap {
       width: 100%;
@@ -197,6 +313,8 @@
     <h1>Project Monitoring Dashboard</h1>
     <div class="header-actions">
       <span id="syncStatus" class="badge">Memuat...</span>
+      <button id="btnExpandAll" class="secondary" type="button">Buka Semua</button>
+      <button id="btnCollapseAll" class="secondary" type="button">Tutup Semua</button>
       <button id="btnRefresh" class="secondary" type="button">Refresh</button>
       <button id="btnExport" type="button">Export Excel (.xlsx)</button>
     </div>
@@ -217,15 +335,35 @@
         <div id="kpiOpen" class="kpi-val">0</div>
       </div>
       <div class="card">
-        <div class="kpi-label">Progress</div>
+        <div class="kpi-label">Progress Keseluruhan</div>
         <div id="kpiPct" class="kpi-val">0%</div>
+        <div class="progress-track">
+          <div id="kpiBar" class="progress-fill" style="width:0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="summary-grid">
+      <div class="card">
+        <div class="summary-title">Ringkasan per Lantai</div>
+        <div id="floorSummary"><div class="room-meta">Menunggu data...</div></div>
+      </div>
+      <div class="card">
+        <div class="summary-title">Ringkasan per Disiplin</div>
+        <div id="disciplineSummary"><div class="room-meta">Menunggu data...</div></div>
       </div>
     </section>
 
     <section class="toolbar">
       <input id="searchInput" type="text" placeholder="Cari ruangan, lantai, disiplin, item, PIC, atau catatan..." />
+      <select id="floorFilter">
+        <option value="">Semua Lantai</option>
+      </select>
       <select id="roomFilter">
         <option value="">Semua Ruangan</option>
+      </select>
+      <select id="disciplineFilter">
+        <option value="">Semua Disiplin</option>
       </select>
       <select id="statusFilter">
         <option value="">Semua Status</option>
@@ -243,11 +381,15 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbyttacR9WAKBFy4saqYAjNWQZBmGLW9kWrTlQ0l1y7r6TG3b7rwOnEKve0KVHSe-DnE6Q/exec";
     let allRows = [];
     const savingIds = new Set();
+    const collapsedRooms = new Set();
+    let initializedCollapse = false;
 
     const elStatus = document.getElementById("syncStatus");
     const elContent = document.getElementById("content");
     const elSearch = document.getElementById("searchInput");
+    const elFloor = document.getElementById("floorFilter");
     const elRoom = document.getElementById("roomFilter");
+    const elDiscipline = document.getElementById("disciplineFilter");
     const elStatusFilter = document.getElementById("statusFilter");
 
     function setBadge(text, isError = false) {
@@ -271,7 +413,7 @@
     function normalizeRow(raw, idx) {
       const statusVal = raw.Status ?? raw.status ?? "";
       const roomName = String(raw["Nama Ruangan"] ?? raw.ruangan ?? raw.Ruangan ?? raw.room ?? "").trim() || "Umum";
-      const floorName = String(raw.Lantai ?? raw.lantai ?? "").trim();
+      const floorName = String(raw.Lantai ?? raw.lantai ?? "").trim() || "Tanpa Lantai";
       const roomNo = String(raw["No. Ruangan"] ?? raw.noRuangan ?? "").trim();
 
       return {
@@ -288,7 +430,36 @@
       };
     }
 
-    function updateKpis(rows) {
+    function buildBreakdownHtml(rows, keyFn) {
+      const map = new Map();
+      for (const r of rows) {
+        const k = keyFn(r) || "-";
+        if (!map.has(k)) map.set(k, { total: 0, done: 0 });
+        const item = map.get(k);
+        item.total += 1;
+        if (r.status === "Selesai") item.done += 1;
+      }
+      if (!map.size) return '<div class="room-meta">Tidak ada data.</div>';
+
+      return [...map.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([label, stat]) => {
+          const pct = stat.total ? Math.round((stat.done / stat.total) * 100) : 0;
+          return `
+            <div class="summary-row">
+              <div class="summary-meta">
+                <strong>${escapeHtml(label)}</strong>
+                <span>${stat.done}/${stat.total} (${pct}%)</span>
+              </div>
+              <div class="mini-track">
+                <div class="mini-fill" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+    }
+
+    function updateDashboard(rows) {
       const total = rows.length;
       const done = rows.filter(r => r.status === "Selesai").length;
       const open = total - done;
@@ -298,23 +469,37 @@
       document.getElementById("kpiDone").textContent = done;
       document.getElementById("kpiOpen").textContent = open;
       document.getElementById("kpiPct").textContent = pct + "%";
+      document.getElementById("kpiBar").style.width = pct + "%";
+
+      document.getElementById("floorSummary").innerHTML = buildBreakdownHtml(rows, r => r.lantai);
+      document.getElementById("disciplineSummary").innerHTML = buildBreakdownHtml(rows, r => r.kategori);
     }
 
-    function populateRoomFilter(rows) {
-      const prev = elRoom.value;
-      const rooms = [...new Set(rows.map(r => r.ruangan).filter(Boolean))].sort();
-      elRoom.innerHTML = '<option value="">Semua Ruangan</option>' +
-        rooms.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
-      if (rooms.includes(prev)) elRoom.value = prev;
+    function syncSelectOptions(selectEl, values, defaultLabel) {
+      const prev = selectEl.value;
+      const unique = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      selectEl.innerHTML = `<option value="">${defaultLabel}</option>` +
+        unique.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+      if (unique.includes(prev)) selectEl.value = prev;
+    }
+
+    function populateFilters(rows) {
+      syncSelectOptions(elFloor, rows.map(r => r.lantai), "Semua Lantai");
+      syncSelectOptions(elRoom, rows.map(r => r.ruangan), "Semua Ruangan");
+      syncSelectOptions(elDiscipline, rows.map(r => r.kategori), "Semua Disiplin");
     }
 
     function getFilteredRows() {
       const q = elSearch.value.trim().toLowerCase();
+      const floor = elFloor.value;
       const room = elRoom.value;
+      const discipline = elDiscipline.value;
       const status = elStatusFilter.value;
 
       return allRows.filter(r => {
+        if (floor && r.lantai !== floor) return false;
         if (room && r.ruangan !== room) return false;
+        if (discipline && r.kategori !== discipline) return false;
         if (status && r.status !== status) return false;
         if (!q) return true;
         return [r.lantai, r.noRuangan, r.ruangan, r.kategori, r.item, r.pic, r.catatan]
@@ -322,8 +507,12 @@
       });
     }
 
+    function roomKey(row) {
+      return `${row.lantai}__${row.noRuangan}__${row.ruangan}`;
+    }
+
     function render() {
-      updateKpis(allRows);
+      updateDashboard(allRows);
       const filtered = getFilteredRows();
 
       if (!filtered.length) {
@@ -333,68 +522,119 @@
 
       const grouped = new Map();
       for (const row of filtered) {
-        if (!grouped.has(row.ruangan)) grouped.set(row.ruangan, []);
-        grouped.get(row.ruangan).push(row);
+        const key = roomKey(row);
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push(row);
+      }
+
+      if (!initializedCollapse) {
+        const keys = [...grouped.keys()];
+        keys.slice(1).forEach(k => collapsedRooms.add(k));
+        initializedCollapse = true;
       }
 
       let html = "";
-      for (const [roomName, rows] of grouped.entries()) {
-        const doneCount = rows.filter(r => r.status === "Selesai").length;
+      for (const [key, rows] of grouped.entries()) {
         const sample = rows[0] || {};
+        const roomName = sample.ruangan || "Umum";
         const subMeta = [sample.lantai, sample.noRuangan].filter(Boolean).join(" • ");
+        const doneCount = rows.filter(r => r.status === "Selesai").length;
+        const pct = rows.length ? Math.round((doneCount / rows.length) * 100) : 0;
+        const isCollapsed = collapsedRooms.has(key);
 
         html += `
-          <div class="room">
-            <div class="room-head">
-              <div>
-                <div class="room-title">${escapeHtml(roomName)}</div>
-                ${subMeta ? `<div class="room-meta">${escapeHtml(subMeta)}</div>` : ""}
+          <div class="room ${isCollapsed ? "collapsed" : ""}" data-room-key="${escapeHtml(key)}">
+            <div class="room-head" role="button" tabindex="0" aria-expanded="${!isCollapsed}">
+              <div class="room-left">
+                <span class="caret">▾</span>
+                <div>
+                  <div class="room-title">${escapeHtml(roomName)}</div>
+                  ${subMeta ? `<div class="room-meta">${escapeHtml(subMeta)}</div>` : ""}
+                </div>
               </div>
-              <div class="room-meta">${doneCount} / ${rows.length} selesai</div>
+              <div class="room-right">
+                <span class="room-meta">${doneCount} / ${rows.length} selesai</span>
+                <span class="room-pct">${pct}%</span>
+                <button type="button" class="ghost toggle-room-btn">${isCollapsed ? "Buka" : "Kecilkan"}</button>
+              </div>
             </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th style="width:60px">Cek</th>
-                    <th style="width:150px">Disiplin</th>
-                    <th>Item Pekerjaan</th>
-                    <th style="width:120px">Status</th>
-                    <th style="width:170px">Nama PIC</th>
-                    <th style="width:220px">Catatan</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${rows.map(r => {
-                    const checked = r.status === "Selesai" ? "checked" : "";
-                    const pillClass = r.status === "Selesai" ? "done" : "open";
-                    const disabled = savingIds.has(String(r.id)) ? "disabled" : "";
-                    return `
-                      <tr data-id="${escapeHtml(r.id)}">
-                        <td>
-                          <input type="checkbox" class="row-check" ${checked} ${disabled} aria-label="Status ${escapeHtml(r.item)}" />
-                        </td>
-                        <td>${escapeHtml(r.kategori)}</td>
-                        <td>${escapeHtml(r.item)}</td>
-                        <td><span class="pill ${pillClass}">${escapeHtml(r.status)}</span></td>
-                        <td>
-                          <input type="text" class="row-pic" value="${escapeHtml(r.pic)}" placeholder="Nama PIC" ${disabled} />
-                        </td>
-                        <td>
-                          <input type="text" class="row-notes" value="${escapeHtml(r.catatan)}" placeholder="Catatan" ${disabled} />
-                        </td>
-                      </tr>
-                    `;
-                  }).join("")}
-                </tbody>
-              </table>
+            <div class="room-body">
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width:60px">Cek</th>
+                      <th style="width:150px">Disiplin</th>
+                      <th>Item Pekerjaan</th>
+                      <th style="width:120px">Status</th>
+                      <th style="width:170px">Nama PIC</th>
+                      <th style="width:220px">Catatan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rows.map(r => {
+                      const checked = r.status === "Selesai" ? "checked" : "";
+                      const pillClass = r.status === "Selesai" ? "done" : "open";
+                      const disabled = savingIds.has(String(r.id)) ? "disabled" : "";
+                      return `
+                        <tr data-id="${escapeHtml(r.id)}">
+                          <td>
+                            <input type="checkbox" class="row-check" ${checked} ${disabled} aria-label="Status ${escapeHtml(r.item)}" />
+                          </td>
+                          <td>${escapeHtml(r.kategori)}</td>
+                          <td>${escapeHtml(r.item)}</td>
+                          <td><span class="pill ${pillClass}">${escapeHtml(r.status)}</span></td>
+                          <td>
+                            <input type="text" class="row-pic" value="${escapeHtml(r.pic)}" placeholder="Nama PIC" ${disabled} />
+                          </td>
+                          <td>
+                            <input type="text" class="row-notes" value="${escapeHtml(r.catatan)}" placeholder="Catatan" ${disabled} />
+                          </td>
+                        </tr>
+                      `;
+                    }).join("")}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         `;
       }
 
       elContent.innerHTML = html;
+      bindRoomToggleEvents();
       bindRowEvents();
+    }
+
+    function bindRoomToggleEvents() {
+      elContent.querySelectorAll(".room").forEach(roomEl => {
+        const key = roomEl.getAttribute("data-room-key");
+        const head = roomEl.querySelector(".room-head");
+        const btn = roomEl.querySelector(".toggle-room-btn");
+
+        const toggle = (e) => {
+          if (e.target.closest("input, select, tbody")) return;
+          if (collapsedRooms.has(key)) {
+            collapsedRooms.delete(key);
+            roomEl.classList.remove("collapsed");
+            head.setAttribute("aria-expanded", "true");
+            if (btn) btn.textContent = "Kecilkan";
+          } else {
+            collapsedRooms.add(key);
+            roomEl.classList.add("collapsed");
+            head.setAttribute("aria-expanded", "false");
+            if (btn) btn.textContent = "Buka";
+          }
+        };
+
+        head.addEventListener("click", toggle);
+        head.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggle(e);
+          }
+        });
+      });
     }
 
     async function syncRow(row) {
@@ -478,7 +718,7 @@
         const rawRows = Array.isArray(data) ? data : (data.rows || data.data || []);
         allRows = rawRows.map(normalizeRow);
 
-        populateRoomFilter(allRows);
+        populateFilters(allRows);
         render();
         setBadge("Terhubung (" + allRows.length + " item)");
       } catch (err) {
@@ -517,10 +757,22 @@
       XLSX.writeFile(wb, "monitoring-pekerjaan.xlsx");
     }
 
+    document.getElementById("btnExpandAll").addEventListener("click", () => {
+      collapsedRooms.clear();
+      render();
+    });
+
+    document.getElementById("btnCollapseAll").addEventListener("click", () => {
+      getFilteredRows().forEach(r => collapsedRooms.add(roomKey(r)));
+      render();
+    });
+
     document.getElementById("btnRefresh").addEventListener("click", loadData);
     document.getElementById("btnExport").addEventListener("click", exportExcel);
     elSearch.addEventListener("input", render);
+    elFloor.addEventListener("change", render);
     elRoom.addEventListener("change", render);
+    elDiscipline.addEventListener("change", render);
     elStatusFilter.addEventListener("change", render);
 
     loadData();
