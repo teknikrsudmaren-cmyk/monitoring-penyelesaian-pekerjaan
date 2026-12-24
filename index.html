@@ -140,7 +140,7 @@
     .room.collapsed .room-body { display: none; }
 
     .table-wrap { width: 100%; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 880px; }
+    table { width: 100%; border-collapse: collapse; min-width: 900px; }
     th, td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px; vertical-align: middle; }
     th { background: #f8fafc; color: #334155; font-weight: 600; }
     td input[type="text"], td select { width: 100%; min-width: 0; padding: 7px 9px; font-size: 13px; }
@@ -150,9 +150,17 @@
     .pill.open { background: var(--warn-bg); color: var(--warn); }
 
     .photo-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .photo-wrap { position: relative; display: inline-flex; align-items: center; }
     .photo-thumb {
       width: 44px; height: 44px; object-fit: cover; border-radius: 8px;
       border: 1px solid var(--border); cursor: pointer; background: #e2e8f0;
+    }
+    .photo-remove-btn {
+      position: absolute; top: -6px; right: -6px;
+      width: 20px; height: 20px; padding: 0; border-radius: 999px;
+      background: #dc2626; color: #fff; font-size: 12px; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 2px solid #fff;
     }
     .upload-label {
       display: inline-flex; align-items: center; gap: 5px;
@@ -161,6 +169,10 @@
     }
     .upload-label:hover { background: #dbeafe; }
     .upload-label input[type="file"] { display: none; }
+    .cancel-upload-btn {
+      background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;
+      padding: 5px 8px; font-size: 11px; border-radius: 7px;
+    }
     .photo-link { font-size: 12px; color: var(--navy); text-decoration: underline; cursor: pointer; }
 
     .modal-backdrop {
@@ -170,7 +182,7 @@
     .modal-backdrop.open { display: flex; }
     .modal-card {
       background: #fff; border-radius: 14px; max-width: 720px; width: 100%;
-      overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+      overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
     }
     .modal-head {
       padding: 12px 16px; background: var(--navy); color: #fff;
@@ -231,14 +243,21 @@
     <div class="modal-card">
       <div class="modal-head">
         <strong id="modalTitle">Bukti Foto Lapangan</strong>
-        <button id="modalClose" class="ghost" type="button">Tutup</button>
+        <button id="modalClose" class="ghost" type="button">× Batal</button>
       </div>
       <div class="modal-body">
         <img id="modalImg" src="" alt="Preview Foto" />
       </div>
       <div class="modal-foot">
-        <a id="modalExternal" href="#" target="_blank" rel="noopener" class="photo-link">Buka di tab baru</a>
-        <button id="modalCloseBottom" class="secondary" type="button">Selesai</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <a id="modalExternal" href="#" target="_blank" rel="noopener" class="photo-link">Buka di tab baru</a>
+          <label class="upload-label" style="margin:0;">
+            <span>Ganti Foto</span>
+            <input id="modalReplaceInput" type="file" accept="image/*" capture="environment" />
+          </label>
+          <button id="modalDeletePhoto" class="cancel-upload-btn" type="button">× Hapus Foto</button>
+        </div>
+        <button id="modalCloseBottom" class="secondary" type="button">Batal</button>
       </div>
     </div>
   </div>
@@ -246,8 +265,10 @@
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbyttacR9WAKBFy4saqYAjNWQZBmGLW9kWrTlQ0l1y7r6TG3b7rwOnEKve0KVHSe-DnE6Q/exec";
     let allRows = [];
+    let activeModalRow = null;
     const savingIds = new Set();
     const uploadingIds = new Set();
+    const uploadControllers = new Map();
     const collapsedRooms = new Set();
     const collapsedFloors = new Set();
     let initializedCollapse = false;
@@ -284,7 +305,7 @@
       const roomName = String(raw["Nama Ruangan"] ?? raw.ruangan ?? raw.Ruangan ?? raw.room ?? "").trim() || "Umum";
       const floorName = String(raw.Lantai ?? raw.lantai ?? "").trim() || "Tanpa Lantai";
       const roomNo = String(raw["No. Ruangan"] ?? raw.noRuangan ?? "").trim();
-      const fotoUrl = String(raw["Foto URL"] ?? raw["Link Foto"] ?? raw.Foto ?? raw.fotoUrl ?? raw.foto ?? "").trim();
+      const fotoUrl = String(raw.DOKUMENTASI ?? raw["Foto URL"] ?? raw["Link Foto"] ?? raw.Foto ?? raw.fotoUrl ?? raw.foto ?? "").trim();
 
       return {
         id: raw.ID ?? raw.id ?? raw.row ?? raw.rowIndex ?? (idx + 2),
@@ -304,16 +325,20 @@
     function floorKey(row) { return row.lantai || "Tanpa Lantai"; }
     function roomKey(row) { return `${floorKey(row)}__${row.noRuangan}__${row.ruangan}`; }
 
-    function openPhotoModal(title, url) {
-      document.getElementById("modalTitle").textContent = title || "Bukti Foto Lapangan";
-      document.getElementById("modalImg").src = url;
-      document.getElementById("modalExternal").href = url;
+    function openPhotoModal(row) {
+      if (!row || !row.fotoUrl) return;
+      activeModalRow = row;
+      document.getElementById("modalTitle").textContent = `${row.ruangan} — ${row.item}`;
+      document.getElementById("modalImg").src = row.fotoUrl;
+      document.getElementById("modalExternal").href = row.fotoUrl;
       document.getElementById("photoModal").classList.add("open");
     }
 
     function closePhotoModal() {
+      activeModalRow = null;
       document.getElementById("photoModal").classList.remove("open");
       document.getElementById("modalImg").src = "";
+      document.getElementById("modalReplaceInput").value = "";
     }
 
     async function compressImageToBase64(file, maxWidth = 1280, quality = 0.78) {
@@ -494,16 +519,17 @@
                         <th style="width:110px">Status</th>
                         <th style="width:155px">Nama PIC</th>
                         <th style="width:190px">Catatan</th>
-                        <th style="width:205px">Foto Lapangan</th>
+                        <th style="width:225px">Foto Lapangan</th>
                       </tr>
                     </thead>
                     <tbody>
                       ${rows.map(r => {
                         const checked = r.status === "Selesai" ? "checked" : "";
                         const pillClass = r.status === "Selesai" ? "done" : "open";
-                        const busy = savingIds.has(String(r.id)) || uploadingIds.has(String(r.id));
+                        const isUploading = uploadingIds.has(String(r.id));
+                        const busy = savingIds.has(String(r.id)) || isUploading;
                         const disabled = busy ? "disabled" : "";
-                        const uploadLabel = uploadingIds.has(String(r.id)) ? "Mengunggah..." : (r.fotoUrl ? "Ganti Foto" : "+ Foto");
+                        const uploadLabel = isUploading ? "Mengunggah..." : (r.fotoUrl ? "Ganti Foto" : "+ Foto");
 
                         return `
                           <tr data-id="${escapeHtml(r.id)}">
@@ -515,11 +541,17 @@
                             <td><input type="text" class="row-notes" value="${escapeHtml(r.catatan)}" placeholder="Catatan" ${disabled} /></td>
                             <td>
                               <div class="photo-box">
-                                ${r.fotoUrl ? `<img class="photo-thumb" src="${escapeHtml(r.fotoUrl)}" alt="Foto ${escapeHtml(r.item)}" title="Klik untuk perbesar" />` : ""}
+                                ${r.fotoUrl ? `
+                                  <div class="photo-wrap">
+                                    <img class="photo-thumb" src="${escapeHtml(r.fotoUrl)}" alt="Foto ${escapeHtml(r.item)}" title="Klik untuk lihat / ganti" />
+                                    <button type="button" class="photo-remove-btn" title="Hapus foto" aria-label="Hapus foto" ${disabled}>×</button>
+                                  </div>
+                                ` : ""}
                                 <label class="upload-label">
                                   <span>${uploadLabel}</span>
                                   <input type="file" class="row-photo-input" accept="image/*" capture="environment" ${disabled} />
                                 </label>
+                                ${isUploading ? `<button type="button" class="cancel-upload-btn cancel-upload">Batal</button>` : ""}
                               </div>
                             </td>
                           </tr>
@@ -632,6 +664,8 @@
 
     async function uploadRowPhoto(row, file) {
       const key = String(row.id);
+      const controller = new AbortController();
+      uploadControllers.set(key, controller);
       uploadingIds.add(key);
       setBadge("Mengunggah foto...");
       render();
@@ -643,6 +677,7 @@
         const res = await fetch(API_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
+          signal: controller.signal,
           body: JSON.stringify({
             action: "upload_photo",
             id: row.id,
@@ -659,11 +694,53 @@
         row.fotoUrl = data.fotoUrl || data.url || previewUrl;
         setBadge("Foto tersimpan");
       } catch (err) {
-        console.error(err);
-        setBadge("Gagal upload foto: " + err.message, true);
-        alert("Gagal mengunggah foto: " + err.message);
+        if (err.name === "AbortError") {
+          setBadge("Upload dibatalkan");
+        } else {
+          console.error(err);
+          setBadge("Gagal upload foto: " + err.message, true);
+          alert("Gagal mengunggah foto: " + err.message);
+        }
       } finally {
+        uploadControllers.delete(key);
         uploadingIds.delete(key);
+        render();
+      }
+    }
+
+    async function deleteRowPhoto(row) {
+      if (!row || !row.fotoUrl) return;
+      const yakin = confirm(`Hapus foto untuk "${row.item}"? Setelah dihapus, Anda bisa upload foto baru.`);
+      if (!yakin) return;
+
+      const key = String(row.id);
+      savingIds.add(key);
+      setBadge("Menghapus foto...");
+      render();
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "delete_photo",
+            id: row.id,
+            ID: row.id
+          })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json().catch(() => ({}));
+        if (data && data.ok === false) throw new Error(data.error || "Gagal hapus foto");
+
+        row.fotoUrl = "";
+        closePhotoModal();
+        setBadge("Foto dihapus");
+      } catch (err) {
+        console.error(err);
+        setBadge("Gagal hapus foto: " + err.message, true);
+        alert("Gagal menghapus foto: " + err.message);
+      } finally {
+        savingIds.delete(key);
         render();
       }
     }
@@ -679,6 +756,8 @@
         const notesInput = tr.querySelector(".row-notes");
         const photoInput = tr.querySelector(".row-photo-input");
         const thumb = tr.querySelector(".photo-thumb");
+        const removeBtn = tr.querySelector(".photo-remove-btn");
+        const cancelBtn = tr.querySelector(".cancel-upload");
 
         chk?.addEventListener("change", () => {
           row.status = chk.checked ? "Selesai" : "Belum";
@@ -698,11 +777,17 @@
 
         photoInput?.addEventListener("change", (e) => {
           const file = e.target.files?.[0];
+          e.target.value = "";
           if (file) uploadRowPhoto(row, file);
         });
 
-        thumb?.addEventListener("click", () => {
-          if (row.fotoUrl) openPhotoModal(`${row.ruangan} — ${row.item}`, row.fotoUrl);
+        thumb?.addEventListener("click", () => openPhotoModal(row));
+        removeBtn?.addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteRowPhoto(row);
+        });
+        cancelBtn?.addEventListener("click", () => {
+          uploadControllers.get(String(row.id))?.abort();
         });
       });
     }
@@ -831,7 +916,7 @@
           { header: "Nama PIC", key: "pic", width: 20 },
           { header: "Tanggal Selesai", key: "tanggalSelesai", width: 16 },
           { header: "Catatan", key: "catatan", width: 30 },
-          { header: "Foto URL", key: "fotoUrl", width: 42 }
+          { header: "DOKUMENTASI", key: "fotoUrl", width: 42 }
         ];
         filtered.forEach(r => wsDetail.addRow({
           id: r.id, lantai: r.lantai, noRuangan: r.noRuangan, ruangan: r.ruangan,
@@ -860,6 +945,19 @@
     document.getElementById("photoModal").addEventListener("click", (e) => {
       if (e.target.id === "photoModal") closePhotoModal();
     });
+    document.getElementById("modalDeletePhoto").addEventListener("click", () => {
+      if (activeModalRow) deleteRowPhoto(activeModalRow);
+    });
+    document.getElementById("modalReplaceInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      const targetRow = activeModalRow;
+      e.target.value = "";
+      if (file && targetRow) {
+        closePhotoModal();
+        await uploadRowPhoto(targetRow, file);
+      }
+    });
+
     document.getElementById("btnExpandAll").addEventListener("click", () => { collapsedFloors.clear(); collapsedRooms.clear(); render(); });
     document.getElementById("btnCollapseAll").addEventListener("click", () => { getFilteredRows().forEach(r => collapsedRooms.add(roomKey(r))); render(); });
     document.getElementById("btnRefresh").addEventListener("click", loadData);
