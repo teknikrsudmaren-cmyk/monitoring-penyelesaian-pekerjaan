@@ -1,974 +1,153 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Project Monitoring Real-Time</title>
-  <link rel="icon" href="data:," />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project Monitoring Dashboard</title>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
     :root {
-      --navy: #1e3a5f;
-      --navy-2: #0f2942;
       --bg: #f1f5f9;
       --card: #ffffff;
-      --border: #cbd5e1;
+      --ink: #0f172a;
       --muted: #64748b;
-      --ok: #15803d;
-      --ok-bg: #dcfce7;
-      --warn: #b45309;
-      --warn-bg: #fef3c7;
+      --line: #e2e8f0;
+      --navy: #0f294a;
+      --blue: #2563eb;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
     }
-    *, *::before, *::after { box-sizing: border-box; }
+
+    * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
-      color: #0f172a;
+      color: var(--ink);
     }
-    header {
+
+    .topbar {
       background: var(--navy);
       color: #fff;
-      padding: 16px 24px;
+      padding: 14px 18px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
       flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
       gap: 10px;
       position: sticky;
       top: 0;
       z-index: 30;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
     }
-    header h1 { margin: 0; font-size: 20px; font-weight: 700; }
-    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .badge {
-      background: rgba(255, 255, 255, 0.16);
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 13px;
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 700;
     }
-    .wrap { max-width: 1280px; margin: 20px auto; padding: 0 16px 48px; }
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 12px;
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
     }
-    .card {
-      background: var(--card);
-      border-radius: 12px;
-      padding: 16px;
-      border: 1px solid #e2e8f0;
-    }
-    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi-val { font-size: 28px; font-weight: 700; color: var(--navy); margin-top: 4px; }
-    .progress-track { width: 100%; height: 10px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 10px; }
-    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--navy), #16a34a); border-radius: 999px; transition: width 0.25s ease; }
-
-    .floor-summary-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 12px;
-      margin-top: 12px;
-    }
-    .floor-chip {
-      background: var(--card);
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      padding: 14px 16px;
-      cursor: pointer;
-      transition: border-color 0.15s ease, transform 0.15s ease;
-    }
-    .floor-chip:hover { border-color: var(--navy); transform: translateY(-1px); }
-    .floor-chip.active { border-color: var(--navy); box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.14); }
-    .chip-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .chip-title { font-weight: 700; color: var(--navy); font-size: 14px; }
-    .chip-pct { font-size: 12px; font-weight: 700; color: var(--ok); background: var(--ok-bg); padding: 2px 8px; border-radius: 999px; }
-    .chip-meta { font-size: 12px; color: var(--muted); }
-    .mini-track { width: 100%; height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; }
-    .mini-fill { height: 100%; background: #16a34a; border-radius: 999px; }
-
-    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; align-items: center; }
-    input, select, button {
-      padding: 10px 12px;
+    button, select, input[type="text"], input[type="date"] {
+      font: inherit;
       border-radius: 8px;
-      border: 1px solid var(--border);
-      font-size: 14px;
+      border: 1px solid var(--line);
+      padding: 7px 11px;
       background: #fff;
-      color: #0f172a;
+      color: var(--ink);
     }
-    input[type="text"] { min-width: 220px; flex: 1 1 220px; }
-    button { background: var(--navy); color: #fff; border: none; cursor: pointer; font-weight: 600; }
-    button:hover { opacity: 0.92; }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      border: none;
+      background: #e2e8f0;
+      color: var(--ink);
+    }
+    button.primary { background: var(--blue); color: #fff; }
+    button.success { background: var(--green); color: #fff; }
+    button.ghost { background: rgba(255,255,255,0.14); color: #fff; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
-    button.secondary { background: #e2e8f0; color: #0f172a; }
-    button.ghost { background: #f8fafc; color: var(--navy); border: 1px solid var(--border); padding: 6px 10px; font-size: 12px; }
 
-    .floor-section { background: var(--card); border-radius: 14px; border: 1px solid #cbd5e1; margin-bottom: 18px; overflow: hidden; }
-    .floor-banner {
-      background: linear-gradient(90deg, var(--navy-2), var(--navy));
-      color: #fff;
-      padding: 14px 18px;
+    .container {
+      max-width: 1440px;
+      margin: 16px auto;
+      padding: 0 14px 40px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .summary-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+    }
+    .summary-card .row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
+      font-weight: 700;
     }
-    .floor-banner-title { font-size: 17px; font-weight: 700; }
-    .floor-banner-sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
-    .floor-banner-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .floor-banner button.ghost { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.35); }
-    .floor-rooms { padding: 14px; background: #f8fafc; }
-    .floor-section.collapsed .floor-rooms { display: none; }
-
-    .room { background: var(--card); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; border: 1px solid #e2e8f0; }
-    .room:last-child { margin-bottom: 0; }
-    .room-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; cursor: pointer; user-select: none; }
-    .room-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .caret {
-      width: 26px; height: 26px; border-radius: 7px; background: #eff6ff; color: var(--navy);
-      display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px;
-      transition: transform 0.2s ease;
+    .pct-pill {
+      background: var(--green-bg);
+      color: var(--green);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.8rem;
     }
-    .room.collapsed .caret { transform: rotate(-90deg); }
-    .room-title { font-weight: 700; font-size: 15px; color: var(--navy); }
-    .room-meta { font-size: 12px; color: var(--muted); }
-    .room-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .room-pct { font-size: 12px; font-weight: 700; color: var(--ok); background: var(--ok-bg); padding: 3px 8px; border-radius: 999px; }
-    .room-body { margin-top: 12px; }
-    .room.collapsed .room-body { display: none; }
-
-    .table-wrap { width: 100%; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 900px; }
-    th, td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px; vertical-align: middle; }
-    th { background: #f8fafc; color: #334155; font-weight: 600; }
-    td input[type="text"], td select { width: 100%; min-width: 0; padding: 7px 9px; font-size: 13px; }
-
-    .pill { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-    .pill.done { background: var(--ok-bg); color: var(--ok); }
-    .pill.open { background: var(--warn-bg); color: var(--warn); }
-
-    .photo-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .photo-wrap { position: relative; display: inline-flex; align-items: center; }
-    .photo-thumb {
-      width: 44px; height: 44px; object-fit: cover; border-radius: 8px;
-      border: 1px solid var(--border); cursor: pointer; background: #e2e8f0;
+    .summary-card .sub {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 6px;
     }
-    .photo-remove-btn {
-      position: absolute; top: -6px; right: -6px;
-      width: 20px; height: 20px; padding: 0; border-radius: 999px;
-      background: #dc2626; color: #fff; font-size: 12px; line-height: 1;
-      display: inline-flex; align-items: center; justify-content: center;
-      border: 2px solid #fff;
+    .bar {
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
     }
-    .upload-label {
-      display: inline-flex; align-items: center; gap: 5px;
-      padding: 6px 10px; border-radius: 8px; border: 1px dashed var(--navy);
-      background: #eff6ff; color: var(--navy); font-size: 12px; font-weight: 600; cursor: pointer;
-    }
-    .upload-label:hover { background: #dbeafe; }
-    .upload-label input[type="file"] { display: none; }
-    .cancel-upload-btn {
-      background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5;
-      padding: 5px 8px; font-size: 11px; border-radius: 7px;
-    }
-    .photo-link { font-size: 12px; color: var(--navy); text-decoration: underline; cursor: pointer; }
-
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.72);
-      display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-card {
-      background: #fff; border-radius: 14px; max-width: 720px; width: 100%;
-      overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
-    }
-    .modal-head {
-      padding: 12px 16px; background: var(--navy); color: #fff;
-      display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    }
-    .modal-body { padding: 16px; text-align: center; background: #0f172a; }
-    .modal-body img { max-width: 100%; max-height: 70vh; border-radius: 8px; object-fit: contain; }
-    .modal-foot { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-    .msg { padding: 14px 16px; border-radius: 10px; background: #fff; border: 1px solid #cbd5e1; color: #334155; }
-    .msg.error { border-color: #ef4444; background: #fef2f2; color: #991b1b; }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>Project Monitoring Dashboard</h1>
-    <div class="header-actions">
-      <span id="syncStatus" class="badge">Memuat...</span>
-      <button id="btnExpandAll" class="secondary" type="button">Buka Semua Ruang</button>
-      <button id="btnCollapseAll" class="secondary" type="button">Kecilkan Semua Ruang</button>
-      <button id="btnRefresh" class="secondary" type="button">Refresh</button>
-      <button id="btnExport" type="button">Export Excel (.xlsx)</button>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <section class="kpis">
-      <div class="card"><div class="kpi-label">Total Item</div><div id="kpiTotal" class="kpi-val">0</div></div>
-      <div class="card"><div class="kpi-label">Selesai</div><div id="kpiDone" class="kpi-val">0</div></div>
-      <div class="card"><div class="kpi-label">Belum Selesai</div><div id="kpiOpen" class="kpi-val">0</div></div>
-      <div class="card">
-        <div class="kpi-label">Progress Keseluruhan</div>
-        <div id="kpiPct" class="kpi-val">0%</div>
-        <div class="progress-track"><div id="kpiBar" class="progress-fill" style="width:0%"></div></div>
-      </div>
-    </section>
-
-    <section id="floorSummaryStrip" class="floor-summary-strip"></section>
-
-    <section class="toolbar">
-      <input id="searchInput" type="text" placeholder="Cari ruangan, lantai, disiplin, item, PIC, atau catatan..." />
-      <select id="floorFilter"><option value="">Semua Lantai</option></select>
-      <select id="roomFilter"><option value="">Semua Ruangan</option></select>
-      <select id="disciplineFilter"><option value="">Semua Disiplin</option></select>
-      <select id="statusFilter">
-        <option value="">Semua Status</option>
-        <option value="Selesai">Selesai</option>
-        <option value="Belum">Belum Selesai</option>
-      </select>
-    </section>
-
-    <section id="content">
-      <div class="msg">Mengambil data dari Google Sheets...</div>
-    </section>
-  </main>
-
-  <div id="photoModal" class="modal-backdrop" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <div class="modal-head">
-        <strong id="modalTitle">Bukti Foto Lapangan</strong>
-        <button id="modalClose" class="ghost" type="button">× Batal</button>
-      </div>
-      <div class="modal-body">
-        <img id="modalImg" src="" alt="Preview Foto" />
-      </div>
-      <div class="modal-foot">
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <a id="modalExternal" href="#" target="_blank" rel="noopener" class="photo-link">Buka di tab baru</a>
-          <label class="upload-label" style="margin:0;">
-            <span>Ganti Foto</span>
-            <input id="modalReplaceInput" type="file" accept="image/*" capture="environment" />
-          </label>
-          <button id="modalDeletePhoto" class="cancel-upload-btn" type="button">× Hapus Foto</button>
-        </div>
-        <button id="modalCloseBottom" class="secondary" type="button">Batal</button>
-      </div>
-    </div>
-  </div>
-
-  <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbyttacR9WAKBFy4saqYAjNWQZBmGLW9kWrTlQ0l1y7r6TG3b7rwOnEKve0KVHSe-DnE6Q/exec";
-    let allRows = [];
-    let activeModalRow = null;
-    const savingIds = new Set();
-    const uploadingIds = new Set();
-    const uploadControllers = new Map();
-    const collapsedRooms = new Set();
-    const collapsedFloors = new Set();
-    let initializedCollapse = false;
-
-    const elStatus = document.getElementById("syncStatus");
-    const elContent = document.getElementById("content");
-    const elFloorStrip = document.getElementById("floorSummaryStrip");
-    const elSearch = document.getElementById("searchInput");
-    const elFloor = document.getElementById("floorFilter");
-    const elRoom = document.getElementById("roomFilter");
-    const elDiscipline = document.getElementById("disciplineFilter");
-    const elStatusFilter = document.getElementById("statusFilter");
-
-    function setBadge(text, isError = false) {
-      elStatus.textContent = text;
-      elStatus.style.background = isError ? "rgba(239,68,68,0.35)" : "rgba(255,255,255,0.16)";
+    .bar > i {
+      display: block;
+      height: 100%;
+      background: var(--green);
     }
 
-    function escapeHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    .filters {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 2fr repeat(4, minmax(140px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 900px) {
+      .filters { grid-template-columns: 1fr 1fr; }
     }
 
-    function isDone(val) {
-      const s = String(val ?? "").trim().toLowerCase();
-      return s === "selesai" || s === "done" || s === "true" || s === "checked" || s === "1" || s === "ya";
+    .status-banner {
+      display: none;
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
     }
-
-    function normalizeRow(raw, idx) {
-      const statusVal = raw.Status ?? raw.status ?? "";
-      const roomName = String(raw["Nama Ruangan"] ?? raw.ruangan ?? raw.Ruangan ?? raw.room ?? "").trim() || "Umum";
-      const floorName = String(raw.Lantai ?? raw.lantai ?? "").trim() || "Tanpa Lantai";
-      const roomNo = String(raw["No. Ruangan"] ?? raw.noRuangan ?? "").trim();
-      const fotoUrl = String(raw.DOKUMENTASI ?? raw["Foto URL"] ?? raw["Link Foto"] ?? raw.Foto ?? raw.fotoUrl ?? raw.foto ?? "").trim();
-
-      return {
-        id: raw.ID ?? raw.id ?? raw.row ?? raw.rowIndex ?? (idx + 2),
-        lantai: floorName,
-        noRuangan: roomNo,
-        ruangan: roomName,
-        kategori: String(raw.Disiplin ?? raw.kategori ?? raw.Kategori ?? raw.category ?? "").trim() || "-",
-        item: String(raw["Item Pekerjaan"] ?? raw.item ?? raw.Item ?? raw.pekerjaan ?? raw.task ?? "").trim(),
-        status: isDone(statusVal) ? "Selesai" : "Belum",
-        pic: String(raw["Nama PIC"] ?? raw.pic ?? raw.PIC ?? raw.nama_pic ?? "").trim(),
-        tanggalSelesai: String(raw["Tanggal Selesai"] ?? raw.tanggalSelesai ?? "").trim(),
-        catatan: String(raw.Catatan ?? raw.catatan ?? raw.notes ?? "").trim(),
-        fotoUrl
-      };
-    }
-
-    function floorKey(row) { return row.lantai || "Tanpa Lantai"; }
-    function roomKey(row) { return `${floorKey(row)}__${row.noRuangan}__${row.ruangan}`; }
-
-    function openPhotoModal(row) {
-      if (!row || !row.fotoUrl) return;
-      activeModalRow = row;
-      document.getElementById("modalTitle").textContent = `${row.ruangan} — ${row.item}`;
-      document.getElementById("modalImg").src = row.fotoUrl;
-      document.getElementById("modalExternal").href = row.fotoUrl;
-      document.getElementById("photoModal").classList.add("open");
-    }
-
-    function closePhotoModal() {
-      activeModalRow = null;
-      document.getElementById("photoModal").classList.remove("open");
-      document.getElementById("modalImg").src = "";
-      document.getElementById("modalReplaceInput").value = "";
-    }
-
-    async function compressImageToBase64(file, maxWidth = 1280, quality = 0.78) {
-      const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, maxWidth / bitmap.width);
-      const width = Math.round(bitmap.width * scale);
-      const height = Math.round(bitmap.height * scale);
-
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(bitmap, 0, 0, width, height);
-
-      const dataUrl = canvas.toDataURL("image/jpeg", quality);
-      return {
-        base64: dataUrl.split(",")[1],
-        mimeType: "image/jpeg",
-        previewUrl: dataUrl
-      };
-    }
-
-    function updateKpisAndFloors(rows) {
-      const total = rows.length;
-      const done = rows.filter(r => r.status === "Selesai").length;
-      const open = total - done;
-      const pct = total ? Math.round((done / total) * 100) : 0;
-
-      document.getElementById("kpiTotal").textContent = total;
-      document.getElementById("kpiDone").textContent = done;
-      document.getElementById("kpiOpen").textContent = open;
-      document.getElementById("kpiPct").textContent = pct + "%";
-      document.getElementById("kpiBar").style.width = pct + "%";
-
-      const floorMap = new Map();
-      for (const r of rows) {
-        const fk = floorKey(r);
-        if (!floorMap.has(fk)) floorMap.set(fk, { total: 0, done: 0, rooms: new Set() });
-        const st = floorMap.get(fk);
-        st.total += 1;
-        if (r.status === "Selesai") st.done += 1;
-        st.rooms.add(roomKey(r));
-      }
-
-      const activeFloor = elFloor.value;
-      const entries = [...floorMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-
-      elFloorStrip.innerHTML = entries.map(([floor, st]) => {
-        const fPct = st.total ? Math.round((st.done / st.total) * 100) : 0;
-        return `
-          <div class="floor-chip ${activeFloor === floor ? "active" : ""}" data-floor="${escapeHtml(floor)}">
-            <div class="chip-top">
-              <span class="chip-title">${escapeHtml(floor)}</span>
-              <span class="chip-pct">${fPct}%</span>
-            </div>
-            <div class="chip-meta">${st.rooms.size} ruangan • ${st.done} / ${st.total} selesai</div>
-            <div class="mini-track"><div class="mini-fill" style="width:${fPct}%"></div></div>
-          </div>
-        `;
-      }).join("");
-
-      elFloorStrip.querySelectorAll(".floor-chip").forEach(chip => {
-        chip.addEventListener("click", () => {
-          const clickedFloor = chip.getAttribute("data-floor");
-          elFloor.value = elFloor.value === clickedFloor ? "" : clickedFloor;
-          render();
-        });
-      });
-    }
-
-    function syncSelectOptions(selectEl, values, defaultLabel) {
-      const prev = selectEl.value;
-      const unique = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
-      selectEl.innerHTML = `<option value="">${defaultLabel}</option>` +
-        unique.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
-      if (unique.includes(prev)) selectEl.value = prev;
-    }
-
-    function populateFilters(rows) {
-      syncSelectOptions(elFloor, rows.map(r => r.lantai), "Semua Lantai");
-      syncSelectOptions(elRoom, rows.map(r => r.ruangan), "Semua Ruangan");
-      syncSelectOptions(elDiscipline, rows.map(r => r.kategori), "Semua Disiplin");
-    }
-
-    function getFilteredRows() {
-      const q = elSearch.value.trim().toLowerCase();
-      const floor = elFloor.value;
-      const room = elRoom.value;
-      const discipline = elDiscipline.value;
-      const status = elStatusFilter.value;
-
-      return allRows.filter(r => {
-        if (floor && r.lantai !== floor) return false;
-        if (room && r.ruangan !== room) return false;
-        if (discipline && r.kategori !== discipline) return false;
-        if (status && r.status !== status) return false;
-        if (!q) return true;
-        return [r.lantai, r.noRuangan, r.ruangan, r.kategori, r.item, r.pic, r.catatan]
-          .some(v => String(v ?? "").toLowerCase().includes(q));
-      });
-    }
-
-    function render() {
-      updateKpisAndFloors(allRows);
-      const filtered = getFilteredRows();
-
-      if (!filtered.length) {
-        elContent.innerHTML = '<div class="msg">Tidak ada data yang cocok dengan filter.</div>';
-        return;
-      }
-
-      const floorGroups = new Map();
-      for (const row of filtered) {
-        const fk = floorKey(row);
-        if (!floorGroups.has(fk)) floorGroups.set(fk, new Map());
-        const roomMap = floorGroups.get(fk);
-        const rk = roomKey(row);
-        if (!roomMap.has(rk)) roomMap.set(rk, []);
-        roomMap.get(rk).push(row);
-      }
-
-      const sortedFloors = [...floorGroups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-
-      if (!initializedCollapse) {
-        for (const [, roomMap] of sortedFloors) {
-          for (const rk of roomMap.keys()) collapsedRooms.add(rk);
-        }
-        initializedCollapse = true;
-      }
-
-      let html = "";
-      for (const [fName, roomMap] of sortedFloors) {
-        const floorRows = [...roomMap.values()].flat();
-        const floorDone = floorRows.filter(r => r.status === "Selesai").length;
-        const floorPct = floorRows.length ? Math.round((floorDone / floorRows.length) * 100) : 0;
-        const isFloorCollapsed = collapsedFloors.has(fName);
-
-        const sortedRooms = [...roomMap.entries()].sort((a, b) => {
-          const ra = a[1][0] || {};
-          const rb = b[1][0] || {};
-          const nc = String(ra.noRuangan || "").localeCompare(String(rb.noRuangan || ""), undefined, { numeric: true });
-          return nc !== 0 ? nc : String(ra.ruangan || "").localeCompare(String(rb.ruangan || ""));
-        });
-
-        let roomsHtml = "";
-        for (const [rk, rows] of sortedRooms) {
-          const sample = rows[0] || {};
-          const roomName = sample.ruangan || "Umum";
-          const subMeta = sample.noRuangan ? `No. ${sample.noRuangan}` : "";
-          const doneCount = rows.filter(r => r.status === "Selesai").length;
-          const pct = rows.length ? Math.round((doneCount / rows.length) * 100) : 0;
-          const isRoomCollapsed = collapsedRooms.has(rk);
-
-          roomsHtml += `
-            <div class="room ${isRoomCollapsed ? "collapsed" : ""}" data-room-key="${escapeHtml(rk)}">
-              <div class="room-head" role="button" tabindex="0" aria-expanded="${!isRoomCollapsed}">
-                <div class="room-left">
-                  <span class="caret">▾</span>
-                  <div>
-                    <div class="room-title">${escapeHtml(roomName)}</div>
-                    ${subMeta ? `<div class="room-meta">${escapeHtml(subMeta)}</div>` : ""}
-                  </div>
-                </div>
-                <div class="room-right">
-                  <span class="room-meta">${doneCount} / ${rows.length} selesai</span>
-                  <span class="room-pct">${pct}%</span>
-                  <button type="button" class="ghost toggle-room-btn">${isRoomCollapsed ? "Buka" : "Kecilkan"}</button>
-                </div>
-              </div>
-              <div class="room-body">
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th style="width:56px">Cek</th>
-                        <th style="width:130px">Disiplin</th>
-                        <th>Item Pekerjaan</th>
-                        <th style="width:110px">Status</th>
-                        <th style="width:155px">Nama PIC</th>
-                        <th style="width:190px">Catatan</th>
-                        <th style="width:225px">Foto Lapangan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${rows.map(r => {
-                        const checked = r.status === "Selesai" ? "checked" : "";
-                        const pillClass = r.status === "Selesai" ? "done" : "open";
-                        const isUploading = uploadingIds.has(String(r.id));
-                        const busy = savingIds.has(String(r.id)) || isUploading;
-                        const disabled = busy ? "disabled" : "";
-                        const uploadLabel = isUploading ? "Mengunggah..." : (r.fotoUrl ? "Ganti Foto" : "+ Foto");
-
-                        return `
-                          <tr data-id="${escapeHtml(r.id)}">
-                            <td><input type="checkbox" class="row-check" ${checked} ${disabled} /></td>
-                            <td>${escapeHtml(r.kategori)}</td>
-                            <td>${escapeHtml(r.item)}</td>
-                            <td><span class="pill ${pillClass}">${escapeHtml(r.status)}</span></td>
-                            <td><input type="text" class="row-pic" value="${escapeHtml(r.pic)}" placeholder="Nama PIC" ${disabled} /></td>
-                            <td><input type="text" class="row-notes" value="${escapeHtml(r.catatan)}" placeholder="Catatan" ${disabled} /></td>
-                            <td>
-                              <div class="photo-box">
-                                ${r.fotoUrl ? `
-                                  <div class="photo-wrap">
-                                    <img class="photo-thumb" src="${escapeHtml(r.fotoUrl)}" alt="Foto ${escapeHtml(r.item)}" title="Klik untuk lihat / ganti" />
-                                    <button type="button" class="photo-remove-btn" title="Hapus foto" aria-label="Hapus foto" ${disabled}>×</button>
-                                  </div>
-                                ` : ""}
-                                <label class="upload-label">
-                                  <span>${uploadLabel}</span>
-                                  <input type="file" class="row-photo-input" accept="image/*" capture="environment" ${disabled} />
-                                </label>
-                                ${isUploading ? `<button type="button" class="cancel-upload-btn cancel-upload">Batal</button>` : ""}
-                              </div>
-                            </td>
-                          </tr>
-                        `;
-                      }).join("")}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          `;
-        }
-
-        html += `
-          <section class="floor-section ${isFloorCollapsed ? "collapsed" : ""}" data-floor-key="${escapeHtml(fName)}">
-            <div class="floor-banner">
-              <div>
-                <div class="floor-banner-title">${escapeHtml(fName)}</div>
-                <div class="floor-banner-sub">${sortedRooms.length} ruangan • ${floorDone} / ${floorRows.length} selesai (${floorPct}%)</div>
-              </div>
-              <div class="floor-banner-actions">
-                <button type="button" class="ghost expand-floor-rooms">Buka Semua Ruang</button>
-                <button type="button" class="ghost collapse-floor-rooms">Kecilkan Semua Ruang</button>
-                <button type="button" class="ghost toggle-floor">${isFloorCollapsed ? "Tampilkan Lantai" : "Ringkas Lantai"}</button>
-              </div>
-            </div>
-            <div class="floor-rooms">${roomsHtml}</div>
-          </section>
-        `;
-      }
-
-      elContent.innerHTML = html;
-      bindFloorAndRoomEvents(floorGroups);
-      bindRowEvents();
-    }
-
-    function bindFloorAndRoomEvents(floorGroups) {
-      elContent.querySelectorAll(".floor-section").forEach(sec => {
-        const fKey = sec.getAttribute("data-floor-key");
-        const roomMap = floorGroups.get(fKey);
-        sec.querySelector(".toggle-floor")?.addEventListener("click", () => {
-          if (collapsedFloors.has(fKey)) collapsedFloors.delete(fKey); else collapsedFloors.add(fKey);
-          render();
-        });
-        sec.querySelector(".expand-floor-rooms")?.addEventListener("click", () => {
-          collapsedFloors.delete(fKey);
-          if (roomMap) for (const rk of roomMap.keys()) collapsedRooms.delete(rk);
-          render();
-        });
-        sec.querySelector(".collapse-floor-rooms")?.addEventListener("click", () => {
-          if (roomMap) for (const rk of roomMap.keys()) collapsedRooms.add(rk);
-          render();
-        });
-      });
-
-      elContent.querySelectorAll(".room").forEach(roomEl => {
-        const key = roomEl.getAttribute("data-room-key");
-        const head = roomEl.querySelector(".room-head");
-        const btn = roomEl.querySelector(".toggle-room-btn");
-        const toggle = (e) => {
-          if (e.target.closest("input, select, tbody")) return;
-          if (collapsedRooms.has(key)) {
-            collapsedRooms.delete(key);
-            roomEl.classList.remove("collapsed");
-            if (btn) btn.textContent = "Kecilkan";
-          } else {
-            collapsedRooms.add(key);
-            roomEl.classList.add("collapsed");
-            if (btn) btn.textContent = "Buka";
-          }
-        };
-        head.addEventListener("click", toggle);
-      });
-    }
-
-    async function syncRow(row) {
-      const key = String(row.id);
-      savingIds.add(key);
-      setBadge("Menyimpan...");
-      try {
-        const today = new Date().toISOString().slice(0, 10);
-        const statusSheet = row.status === "Selesai" ? "Selesai" : "Belum Selesai";
-        const tanggalSelesai = row.status === "Selesai" ? (row.tanggalSelesai || today) : "";
-        row.tanggalSelesai = tanggalSelesai;
-
-        const res = await fetch(API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "update",
-            id: row.id, ID: row.id,
-            status: statusSheet, Status: statusSheet,
-            pic: row.pic, "Nama PIC": row.pic,
-            "Tanggal Selesai": tanggalSelesai,
-            catatan: row.catatan, Catatan: row.catatan
-          })
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json().catch(() => ({}));
-        if (data && data.ok === false) throw new Error(data.error || "Gagal update");
-        setBadge("Tersinkron");
-      } catch (err) {
-        console.error(err);
-        setBadge("Gagal simpan: " + err.message, true);
-      } finally {
-        savingIds.delete(key);
-        render();
-      }
-    }
-
-    async function uploadRowPhoto(row, file) {
-      const key = String(row.id);
-      const controller = new AbortController();
-      uploadControllers.set(key, controller);
-      uploadingIds.add(key);
-      setBadge("Mengunggah foto...");
-      render();
-
-      try {
-        const { base64, mimeType, previewUrl } = await compressImageToBase64(file);
-        const fileName = `${row.id}_${Date.now()}.jpg`;
-
-        const res = await fetch(API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            action: "upload_photo",
-            id: row.id,
-            ID: row.id,
-            fileName,
-            mimeType,
-            base64
-          })
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json().catch(() => ({}));
-        if (data && data.ok === false) throw new Error(data.error || "Gagal upload foto");
-
-        row.fotoUrl = data.fotoUrl || data.url || previewUrl;
-        setBadge("Foto tersimpan");
-      } catch (err) {
-        if (err.name === "AbortError") {
-          setBadge("Upload dibatalkan");
-        } else {
-          console.error(err);
-          setBadge("Gagal upload foto: " + err.message, true);
-          alert("Gagal mengunggah foto: " + err.message);
-        }
-      } finally {
-        uploadControllers.delete(key);
-        uploadingIds.delete(key);
-        render();
-      }
-    }
-
-    async function deleteRowPhoto(row) {
-      if (!row || !row.fotoUrl) return;
-      const yakin = confirm(`Hapus foto untuk "${row.item}"? Setelah dihapus, Anda bisa upload foto baru.`);
-      if (!yakin) return;
-
-      const key = String(row.id);
-      savingIds.add(key);
-      setBadge("Menghapus foto...");
-      render();
-
-      try {
-        const res = await fetch(API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "delete_photo",
-            id: row.id,
-            ID: row.id
-          })
-        });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json().catch(() => ({}));
-        if (data && data.ok === false) throw new Error(data.error || "Gagal hapus foto");
-
-        row.fotoUrl = "";
-        closePhotoModal();
-        setBadge("Foto dihapus");
-      } catch (err) {
-        console.error(err);
-        setBadge("Gagal hapus foto: " + err.message, true);
-        alert("Gagal menghapus foto: " + err.message);
-      } finally {
-        savingIds.delete(key);
-        render();
-      }
-    }
-
-    function bindRowEvents() {
-      elContent.querySelectorAll("tbody tr").forEach(tr => {
-        const id = tr.getAttribute("data-id");
-        const row = allRows.find(r => String(r.id) === String(id));
-        if (!row) return;
-
-        const chk = tr.querySelector(".row-check");
-        const picInput = tr.querySelector(".row-pic");
-        const notesInput = tr.querySelector(".row-notes");
-        const photoInput = tr.querySelector(".row-photo-input");
-        const thumb = tr.querySelector(".photo-thumb");
-        const removeBtn = tr.querySelector(".photo-remove-btn");
-        const cancelBtn = tr.querySelector(".cancel-upload");
-
-        chk?.addEventListener("change", () => {
-          row.status = chk.checked ? "Selesai" : "Belum";
-          syncRow(row);
-        });
-
-        const handleTextCommit = () => {
-          const nextPic = picInput.value.trim();
-          const nextNotes = notesInput.value.trim();
-          if (nextPic === row.pic && nextNotes === row.catatan) return;
-          row.pic = nextPic;
-          row.catatan = nextNotes;
-          syncRow(row);
-        };
-        picInput?.addEventListener("change", handleTextCommit);
-        notesInput?.addEventListener("change", handleTextCommit);
-
-        photoInput?.addEventListener("change", (e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) uploadRowPhoto(row, file);
-        });
-
-        thumb?.addEventListener("click", () => openPhotoModal(row));
-        removeBtn?.addEventListener("click", (e) => {
-          e.stopPropagation();
-          deleteRowPhoto(row);
-        });
-        cancelBtn?.addEventListener("click", () => {
-          uploadControllers.get(String(row.id))?.abort();
-        });
-      });
-    }
-
-    async function loadData() {
-      setBadge("Memuat...");
-      try {
-        const res = await fetch(API_URL, { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const data = await res.json();
-        const rawRows = Array.isArray(data) ? data : (data.rows || data.data || []);
-        allRows = rawRows.map(normalizeRow);
-        populateFilters(allRows);
-        render();
-        setBadge("Terhubung (" + allRows.length + " item)");
-      } catch (err) {
-        console.error(err);
-        setBadge("Error API", true);
-        elContent.innerHTML = `<div class="msg error">Gagal memuat data: <strong>${escapeHtml(err.message)}</strong></div>`;
-      }
-    }
-
-    async function exportExcel() {
-      if (typeof ExcelJS === "undefined") return alert("Library ExcelJS belum termuat.");
-      const btn = document.getElementById("btnExport");
-      const prevText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = "Menyiapkan .xlsx...";
-
-      try {
-        const filtered = getFilteredRows();
-        if (!filtered.length) return alert("Tidak ada data untuk diekspor.");
-
-        const wb = new ExcelJS.Workbook();
-        const navyFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1E3A5F" } };
-        const roomHdrFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFCE4D6" } };
-        const zebraFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
-        const doneFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF92D050" } };
-        const thinBorder = {
-          top: { style: "thin", color: { argb: "FF94A3B8" } },
-          left: { style: "thin", color: { argb: "FF94A3B8" } },
-          bottom: { style: "thin", color: { argb: "FF94A3B8" } },
-          right: { style: "thin", color: { argb: "FF94A3B8" } }
-        };
-
-        const byFloor = new Map();
-        for (const r of filtered) {
-          const fk = floorKey(r);
-          if (!byFloor.has(fk)) byFloor.set(fk, []);
-          byFloor.get(fk).push(r);
-        }
-
-        for (const [floorName, floorRows] of [...byFloor.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-          const ws = wb.addWorksheet(String(floorName).slice(0, 31) || "LANTAI", { views: [{ state: "frozen", xSplit: 2, ySplit: 4 }] });
-          const pairMap = new Map();
-          for (const r of floorRows) {
-            const k = `${r.kategori || "LAINNYA"}|||${r.item || "-"}`;
-            if (!pairMap.has(k)) pairMap.set(k, { disc: r.kategori || "LAINNYA", item: r.item || "-" });
-          }
-          const cols = [...pairMap.values()].sort((a, b) => a.disc.localeCompare(b.disc) || a.item.localeCompare(b.item));
-          const totalCols = 2 + cols.length;
-
-          ws.mergeCells(1, 1, 1, totalCols);
-          ws.getCell(1, 1).value = "MONITORING PENYELESAIAN PEKERJAAN";
-          ws.getCell(1, 1).font = { bold: true, size: 13, color: { argb: "FFFFFFFF" } };
-          ws.getCell(1, 1).fill = navyFill;
-          ws.getCell(1, 1).alignment = { horizontal: "center", vertical: "middle" };
-
-          ws.mergeCells(2, 1, 2, 2);
-          ws.getCell(2, 1).value = floorName.toUpperCase();
-          ws.getCell(2, 1).fill = roomHdrFill;
-          ws.getCell(2, 1).font = { bold: true };
-          ws.getCell(2, 1).alignment = { horizontal: "center", vertical: "middle" };
-
-          ws.getCell(4, 1).value = "NO";
-          ws.getCell(4, 2).value = "NAMA RUANGAN";
-          cols.forEach((c, i) => {
-            const cell = ws.getCell(4, 3 + i);
-            cell.value = c.item.toUpperCase();
-            cell.font = { bold: true, size: 9 };
-            cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-            cell.border = thinBorder;
-          });
-
-          const roomMap = new Map();
-          for (const r of floorRows) {
-            const rk = `${r.noRuangan || ""}|||${r.ruangan || "Umum"}`;
-            if (!roomMap.has(rk)) roomMap.set(rk, { noRuangan: r.noRuangan || "", ruangan: r.ruangan || "Umum", map: new Map() });
-            const e = roomMap.get(rk);
-            const ik = `${r.kategori || "LAINNYA"}|||${r.item || "-"}`;
-            if (r.status === "Selesai") e.map.set(ik, true);
-          }
-
-          let rowNum = 5;
-          [...roomMap.values()].forEach((rm, idx) => {
-            ws.getCell(rowNum, 1).value = rm.noRuangan ? rm.noRuangan.replace(/^#/, "") : String(idx + 1);
-            ws.getCell(rowNum, 2).value = rm.ruangan.toUpperCase();
-            cols.forEach((c, i) => {
-              const cell = ws.getCell(rowNum, 3 + i);
-              cell.border = thinBorder;
-              cell.alignment = { horizontal: "center", vertical: "middle" };
-              if (rm.map.get(`${c.disc}|||${c.item}`)) {
-                cell.value = "√";
-                cell.fill = doneFill;
-                cell.font = { bold: true };
-              } else if (idx % 2 === 1) {
-                cell.fill = zebraFill;
-              }
-            });
-            rowNum++;
-          });
-          ws.getColumn(1).width = 8;
-          ws.getColumn(2).width = 34;
-          for (let c = 3; c <= totalCols; c++) ws.getColumn(c).width = 16;
-        }
-
-        const wsDetail = wb.addWorksheet("Checklist_Detail");
-        wsDetail.columns = [
-          { header: "ID", key: "id", width: 12 },
-          { header: "Lantai", key: "lantai", width: 15 },
-          { header: "No. Ruangan", key: "noRuangan", width: 14 },
-          { header: "Nama Ruangan", key: "ruangan", width: 30 },
-          { header: "Disiplin", key: "kategori", width: 16 },
-          { header: "Item Pekerjaan", key: "item", width: 30 },
-          { header: "Status", key: "status", width: 15 },
-          { header: "Nama PIC", key: "pic", width: 20 },
-          { header: "Tanggal Selesai", key: "tanggalSelesai", width: 16 },
-          { header: "Catatan", key: "catatan", width: 30 },
-          { header: "DOKUMENTASI", key: "fotoUrl", width: 42 }
-        ];
-        filtered.forEach(r => wsDetail.addRow({
-          id: r.id, lantai: r.lantai, noRuangan: r.noRuangan, ruangan: r.ruangan,
-          kategori: r.kategori, item: r.item, status: r.status === "Selesai" ? "Selesai" : "Belum Selesai",
-          pic: r.pic, tanggalSelesai: r.tanggalSelesai, catatan: r.catatan, fotoUrl: r.fotoUrl
-        }));
-
-        const buffer = await wb.xlsx.writeBuffer();
-        const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `monitoring-pekerjaan-${new Date().toISOString().slice(0, 10)}.xlsx`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = prevText;
-      }
-    }
-
-    document.getElementById("modalClose").addEventListener("click", closePhotoModal);
-    document.getElementById("modalCloseBottom").addEventListener("click", closePhotoModal);
-    document.getElementById("photoModal").addEventListener("click", (e) => {
-      if (e.target.id === "photoModal") closePhotoModal();
-    });
-    document.getElementById("modalDeletePhoto").addEventListener("click", () => {
-      if (activeModalRow) deleteRowPhoto(activeModalRow);
-    });
-    document.getElementById("modalReplaceInput").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      const targetRow = activeModalRow;
-      e.target.value = "";
-      if (file && targetRow) {
-        closePhotoModal();
-        await uploadRowPhoto(targetRow, file);
-      }
-    });
-
-    document.getElementById("btnExpandAll").addEventListener("click", () => { collapsedFloors.clear(); collapsedRooms.clear(); render(); });
-    document.getElementById("btnCollapseAll").addEventListener("click", () => { getFilteredRows().forEach(r => collapsedRooms.add(roomKey(r))); render(); });
-    document.getElementById("btnRefresh").addEventListener("click", loadData);
-    document.getElementById("btnExport").addEventListener("click", exportExcel);
-    elSearch.addEventListener("input", render);
-    elFloor.addEventListener("change", render);
-    elRoom.addEventListener("change", render);
-    elDiscipline.addEventListener("change", render);
-    elStatusFilter.addEventListener("change", render);
-
-    loadData();
-  </script>
-</body>
-</html>
+    .status-banner.show { display: block; }
+    .status-banner.info { background: #dbeafe; color: #1e40af; }
+    .status-banner.ok { background: var(--green-bg); color: #166534; }
+    .status-banner.err { background: var(--red-bg); color: #991b1b; }
