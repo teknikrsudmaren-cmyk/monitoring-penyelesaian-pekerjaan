@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Project Monitoring Real-Time</title>
+  <link rel="icon" href="data:," />
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
@@ -17,7 +18,7 @@
       --warn: #b45309;
       --warn-bg: #fef3c7;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       margin: 0;
@@ -222,7 +223,7 @@
     </section>
 
     <section class="toolbar">
-      <input id="searchInput" type="text" placeholder="Cari ruangan, kategori, item, PIC, atau catatan..." />
+      <input id="searchInput" type="text" placeholder="Cari ruangan, lantai, disiplin, item, PIC, atau catatan..." />
       <select id="roomFilter">
         <option value="">Semua Ruangan</option>
       </select>
@@ -239,8 +240,7 @@
   </main>
 
   <script>
-    // Ganti dengan URL Web App Google Apps Script (/exec) Anda
-   const API_URL = "https://script.google.com/macros/s/AKfycbyttacR9WAKBFy4saqYAjNWQZBmGLW9kWrTlQ0l1y7r6TG3b7rwOnEKve0KVHSe-DnE6Q/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbyttacR9WAKBFy4saqYAjNWQZBmGLW9kWrTlQ0l1y7r6TG3b7rwOnEKve0KVHSe-DnE6Q/exec";
     let allRows = [];
     const savingIds = new Set();
 
@@ -269,16 +269,22 @@
     }
 
     function normalizeRow(raw, idx) {
+      const statusVal = raw.Status ?? raw.status ?? "";
+      const roomName = String(raw["Nama Ruangan"] ?? raw.ruangan ?? raw.Ruangan ?? raw.room ?? "").trim() || "Umum";
+      const floorName = String(raw.Lantai ?? raw.lantai ?? "").trim();
+      const roomNo = String(raw["No. Ruangan"] ?? raw.noRuangan ?? "").trim();
+
       return {
-        id: raw.id ?? raw.ID ?? raw.row ?? raw.rowIndex ?? (idx + 2),
-        ruangan: raw.ruangan ?? raw.Ruangan ?? raw.room ?? "Umum",
-        kategori: raw.kategori ?? raw.Kategori ?? raw.category ?? "-",
-        item: raw.item ?? raw.Item ?? raw.pekerjaan ?? raw.task ?? "",
-        target: raw.target ?? raw.Target ?? "",
-        status: isDone(raw.status ?? raw.Status) ? "Selesai" : "Belum",
-        pic: raw.pic ?? raw.PIC ?? raw.nama_pic ?? "",
-        catatan: raw.catatan ?? raw.Catatan ?? raw.notes ?? "",
-        updated_at: raw.updated_at ?? raw.Updated_At ?? raw.update ?? ""
+        id: raw.ID ?? raw.id ?? raw.row ?? raw.rowIndex ?? (idx + 2),
+        lantai: floorName,
+        noRuangan: roomNo,
+        ruangan: roomName,
+        kategori: String(raw.Disiplin ?? raw.kategori ?? raw.Kategori ?? raw.category ?? "").trim() || "-",
+        item: String(raw["Item Pekerjaan"] ?? raw.item ?? raw.Item ?? raw.pekerjaan ?? raw.task ?? "").trim(),
+        status: isDone(statusVal) ? "Selesai" : "Belum",
+        pic: String(raw["Nama PIC"] ?? raw.pic ?? raw.PIC ?? raw.nama_pic ?? "").trim(),
+        tanggalSelesai: String(raw["Tanggal Selesai"] ?? raw.tanggalSelesai ?? "").trim(),
+        catatan: String(raw.Catatan ?? raw.catatan ?? raw.notes ?? "").trim()
       };
     }
 
@@ -311,7 +317,7 @@
         if (room && r.ruangan !== room) return false;
         if (status && r.status !== status) return false;
         if (!q) return true;
-        return [r.ruangan, r.kategori, r.item, r.pic, r.catatan]
+        return [r.lantai, r.noRuangan, r.ruangan, r.kategori, r.item, r.pic, r.catatan]
           .some(v => String(v ?? "").toLowerCase().includes(q));
       });
     }
@@ -334,10 +340,16 @@
       let html = "";
       for (const [roomName, rows] of grouped.entries()) {
         const doneCount = rows.filter(r => r.status === "Selesai").length;
+        const sample = rows[0] || {};
+        const subMeta = [sample.lantai, sample.noRuangan].filter(Boolean).join(" • ");
+
         html += `
           <div class="room">
             <div class="room-head">
-              <div class="room-title">${escapeHtml(roomName)}</div>
+              <div>
+                <div class="room-title">${escapeHtml(roomName)}</div>
+                ${subMeta ? `<div class="room-meta">${escapeHtml(subMeta)}</div>` : ""}
+              </div>
               <div class="room-meta">${doneCount} / ${rows.length} selesai</div>
             </div>
             <div class="table-wrap">
@@ -345,7 +357,7 @@
                 <thead>
                   <tr>
                     <th style="width:60px">Cek</th>
-                    <th style="width:140px">Kategori</th>
+                    <th style="width:150px">Disiplin</th>
                     <th>Item Pekerjaan</th>
                     <th style="width:120px">Status</th>
                     <th style="width:170px">Nama PIC</th>
@@ -391,9 +403,10 @@
       setBadge("Menyimpan...");
 
       try {
-        if (!API_URL || API_URL.includes("PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE")) {
-          throw new Error("API_URL belum diisi");
-        }
+        const today = new Date().toISOString().slice(0, 10);
+        const statusSheet = row.status === "Selesai" ? "Selesai" : "Belum Selesai";
+        const tanggalSelesai = row.status === "Selesai" ? (row.tanggalSelesai || today) : "";
+        row.tanggalSelesai = tanggalSelesai;
 
         const res = await fetch(API_URL, {
           method: "POST",
@@ -401,9 +414,14 @@
           body: JSON.stringify({
             action: "update",
             id: row.id,
-            status: row.status,
+            ID: row.id,
+            status: statusSheet,
+            Status: statusSheet,
             pic: row.pic,
-            catatan: row.catatan
+            "Nama PIC": row.pic,
+            "Tanggal Selesai": tanggalSelesai,
+            catatan: row.catatan,
+            Catatan: row.catatan
           })
         });
 
@@ -411,7 +429,6 @@
         const data = await res.json().catch(() => ({}));
         if (data && data.ok === false) throw new Error(data.error || "Gagal update");
 
-        row.updated_at = new Date().toISOString();
         setBadge("Tersinkron");
       } catch (err) {
         console.error(err);
@@ -454,10 +471,6 @@
     async function loadData() {
       setBadge("Memuat...");
       try {
-        if (!API_URL || API_URL.includes("PASTE_YOUR_APPS_SCRIPT_EXEC_URL_HERE")) {
-          throw new Error("API_URL belum diisi di index.html");
-        }
-
         const res = await fetch(API_URL, { cache: "no-store" });
         if (!res.ok) throw new Error("HTTP " + res.status);
 
@@ -474,7 +487,7 @@
         elContent.innerHTML = `
           <div class="msg error">
             Gagal memuat data dari Google Sheets: <strong>${escapeHtml(err.message)}</strong><br />
-            Pastikan deployment Apps Script berstatus <strong>Anyone</strong> dan URL berakhiran <code>/exec</code>.
+            Pastikan deployment Apps Script aktif dan URL berakhiran <code>/exec</code>.
           </div>
         `;
       }
@@ -487,13 +500,15 @@
       }
       const rows = getFilteredRows().map(r => ({
         ID: r.id,
-        Ruangan: r.ruangan,
-        Kategori: r.kategori,
-        Item: r.item,
-        Status: r.status,
-        PIC: r.pic,
-        Catatan: r.catatan,
-        Update: r.updated_at
+        Lantai: r.lantai,
+        "No. Ruangan": r.noRuangan,
+        "Nama Ruangan": r.ruangan,
+        Disiplin: r.kategori,
+        "Item Pekerjaan": r.item,
+        Status: r.status === "Selesai" ? "Selesai" : "Belum Selesai",
+        "Nama PIC": r.pic,
+        "Tanggal Selesai": r.tanggalSelesai,
+        Catatan: r.catatan
       }));
 
       const ws = XLSX.utils.json_to_sheet(rows);
