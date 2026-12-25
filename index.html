@@ -19,7 +19,7 @@
       --amber-bg: #fef3c7;
       --amber-fg: #b45309;
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -104,7 +104,6 @@
     .bar { height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .bar > i { display: block; height: 100%; background: #16a34a; }
 
-    /* Fitur Denah Lantai */
     .denah-panel {
       display: none;
       background: var(--card);
@@ -353,7 +352,7 @@
   <input type="file" id="fotoInput" accept="image/*" style="display:none;" />
 
   <script>
-    const API_URL = "https://script.google.com/macros/s/AKfycbwegwcKjJSEEigv_U208VV3QWlP2YFaZrwrf8g8mFstzXwPfNQE5E7ty_rkkdNA9sshbA/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbyTLuEcZKce3PLwaTJVweBn0L3M1h8PmUpvEiBmfnWd7ZNqIu-jEP9FuQPMMv22-GKkIQ/exec";
     const DATA_JSON_URL = "./data.json";
     const DRAFT_KEY = "monitoring_draft_v1";
 
@@ -424,7 +423,7 @@
         done: row.done,
         tanggalSelesai: row.tanggalSelesai,
         catatan: row.catatan,
-        foto: row.foto
+        foto: row.foto && !row.foto.startsWith("data:") ? row.foto : ""
       };
       try {
         localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
@@ -439,8 +438,27 @@
         if (typeof d.done === "boolean") row.done = d.done;
         if (typeof d.tanggalSelesai === "string") row.tanggalSelesai = d.tanggalSelesai;
         if (typeof d.catatan === "string") row.catatan = d.catatan;
-        if (typeof d.foto === "string" && d.foto) row.foto = d.foto;
+        if (typeof d.foto === "string" && d.foto && !row.foto) row.foto = d.foto;
       }
+    }
+
+    async function postToApi(payload) {
+      if (!API_URL) return null;
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        redirect: "follow"
+      });
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (_) {
+        throw new Error("Respons POST bukan JSON");
+      }
+      if (!json.ok) throw new Error(json.error || "Gagal sinkron ke Sheet");
+      return json;
     }
 
     function normalizeRows(rows) {
@@ -489,12 +507,17 @@
     }
 
     async function loadItems() {
+      let apiErr = "";
       if (API_URL) {
         try {
-          const res = await fetch(API_URL + (API_URL.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+          const res = await fetch(API_URL + (API_URL.includes("?") ? "&" : "?") + "t=" + Date.now(), {
+            cache: "no-store",
+            redirect: "follow"
+          });
           if (!res.ok) throw new Error("HTTP " + res.status);
           const json = await res.json();
-          const rows = Array.isArray(json) ? json : (json.data || json.records || []);
+          if (json && json.ok === false) throw new Error(json.error || "ok:false");
+          const rows = Array.isArray(json) ? json : (json.rows || json.data || json.records || []);
           const normalized = normalizeRows(rows);
           if (normalized.length) {
             items = normalized;
@@ -503,8 +526,9 @@
             setSyncStatus(`Sumber: Google Sheets API (${items.length} item) • ${new Date().toLocaleTimeString("id-ID")}`);
             return;
           }
+          apiErr = "0 baris data";
         } catch (err) {
-          setNotice("Gagal memuat API_URL (" + err.message + "). Mencoba data.json...", true);
+          apiErr = err.message || String(err);
         }
       }
 
@@ -512,12 +536,12 @@
         const res = await fetch(DATA_JSON_URL + "?t=" + Date.now(), { cache: "no-store" });
         if (res.ok) {
           const json = await res.json();
-          const rows = Array.isArray(json) ? json : (json.data || json.records || []);
+          const rows = Array.isArray(json) ? json : (json.rows || json.data || json.records || []);
           const normalized = normalizeRows(rows);
           if (normalized.length) {
             items = normalized;
             applyDraftsToItems();
-            setNotice("Memuat data statis dari data.json. Isi API_URL untuk sinkronisasi real-time.");
+            setNotice(apiErr ? `API gagal (${apiErr}). Memuat data.json.` : "Memuat data statis dari data.json.");
             setSyncStatus(`Sumber: data.json (${items.length} item)`);
             return;
           }
@@ -526,7 +550,7 @@
 
       items = SAMPLE_ITEMS.map((x) => ({ ...x }));
       applyDraftsToItems();
-      setNotice("Menampilkan data contoh. Isi API_URL atau unggah data.json untuk 272 ruangan.");
+      setNotice(apiErr ? `API gagal (${apiErr}). Menampilkan data contoh.` : "Menampilkan data contoh.");
       setSyncStatus("Sumber: SAMPLE_ITEMS");
     }
 
@@ -758,22 +782,45 @@
                 <td>${escapeHtml(row.tanggalSelesai || "-")}</td>
                 <td><input class="inp-inline" type="text" placeholder="Catatan" value="${escapeHtml(row.catatan)}" /></td>
                 <td>
-                  ${row.foto ? `<img class="thumb" src="${escapeHtml(row.foto)}" alt="Foto" />` : ""}
+                  ${row.foto ? `<a href="${escapeHtml(row.foto)}" target="_blank" rel="noopener"><img class="thumb" src="${escapeHtml(row.foto)}" alt="Foto" /></a>` : ""}
                   <button type="button" class="btn-foto">${row.foto ? "Ganti Foto" : "+ Foto"}</button>
                 </td>
               `;
-              tr.querySelector('input[type="checkbox"]').addEventListener("change", (e) => {
+
+              tr.querySelector('input[type="checkbox"]').addEventListener("change", async (e) => {
                 row.done = e.target.checked;
                 if (row.done && !row.tanggalSelesai) {
                   row.tanggalSelesai = new Date().toISOString().slice(0, 10);
                 }
                 saveDraft(row);
                 render();
+                try {
+                  await postToApi({
+                    ID: row.id,
+                    Status: row.done ? "Selesai" : "Belum",
+                    "Tanggal Selesai": row.tanggalSelesai,
+                    Catatan: row.catatan
+                  });
+                } catch (err) {
+                  setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true);
+                }
               });
-              tr.querySelector('input[type="text"]').addEventListener("change", (e) => {
+
+              tr.querySelector('input[type="text"]').addEventListener("change", async (e) => {
                 row.catatan = e.target.value;
                 saveDraft(row);
+                try {
+                  await postToApi({
+                    ID: row.id,
+                    Status: row.done ? "Selesai" : "Belum",
+                    "Tanggal Selesai": row.tanggalSelesai,
+                    Catatan: row.catatan
+                  });
+                } catch (err) {
+                  setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true);
+                }
               });
+
               tr.querySelector(".btn-foto").addEventListener("click", () => {
                 pendingFotoItemId = row.id;
                 document.getElementById("fotoInput").click();
@@ -801,94 +848,4 @@
             canvas.height = Math.max(1, Math.round(img.height * scale));
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            resolve(canvas.toDataURL("image/jpeg", quality));
-          };
-          img.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
-
-    document.getElementById("fotoInput").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file || !pendingFotoItemId) return;
-      const dataUrl = await compressImageToDataUrl(file);
-      const target = items.find((i) => i.id === pendingFotoItemId);
-      if (target) {
-        target.foto = dataUrl;
-        saveDraft(target);
-      }
-      pendingFotoItemId = null;
-      e.target.value = "";
-      render();
-    });
-
-    document.getElementById("btnFotos").addEventListener("click", (e) => {
-      onlyWithFoto = !onlyWithFoto;
-      e.currentTarget.classList.toggle("primary", onlyWithFoto);
-      render();
-    });
-    document.getElementById("btnDenah").addEventListener("click", () => {
-      const panel = document.getElementById("denahPanel");
-      panel.classList.toggle("open");
-      document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
-    });
-    document.getElementById("btnCloseDenah").addEventListener("click", () => {
-      document.getElementById("denahPanel").classList.remove("open");
-    });
-    document.querySelectorAll("#denahPanel [data-floor]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        selectedFloor = btn.dataset.floor;
-        document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
-        document.getElementById("denahTitle").textContent = `Denah ${selectedFloor}`;
-        document.getElementById("posMarker").style.display = "none";
-        document.getElementById("posLabel").style.display = "none";
-      });
-    });
-
-    document.getElementById("btnExpandAll").addEventListener("click", () => {
-      items.forEach((i) => expandedRooms.add(makeKey(i.floor, i.noRuangan, i.namaRuangan)));
-      render();
-    });
-    document.getElementById("btnCollapseAll").addEventListener("click", () => {
-      expandedRooms.clear();
-      render();
-    });
-    document.getElementById("btnRefresh").addEventListener("click", async () => {
-      await loadFloorPlans();
-      await loadItems();
-      render();
-    });
-    document.getElementById("btnResetDraft").addEventListener("click", async () => {
-      localStorage.removeItem(DRAFT_KEY);
-      await loadItems();
-      render();
-    });
-    document.getElementById("btnExport").addEventListener("click", () => {
-      const headers = ["ID", "Lantai", "No. Ruangan", "Nama Ruangan", "Disiplin", "Item Pekerjaan", "Status", "Tanggal Selesai", "Catatan"];
-      const csv = [
-        headers,
-        ...items.map((i) => [
-          i.id, i.floor, i.noRuangan, i.namaRuangan, i.disiplin, i.item,
-          i.done ? "Selesai" : "Belum Selesai", i.tanggalSelesai, i.catatan
-        ])
-      ].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
-      a.download = "monitoring-checklist-full.csv";
-      a.click();
-    });
-
-    ["searchInput", "filterFloor", "filterRoom", "filterDisiplin", "filterStatus"].forEach((id) => {
-      document.getElementById(id).addEventListener("input", render);
-      document.getElementById(id).addEventListener("change", render);
-    });
-
-    (async function init() {
-      await loadFloorPlans();
-      await loadItems();
-      render();
-    })();
-  </script>
-</body>
-</html>
+            resolve(canvas.toDataURL("image/
