@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project Monitoring Dashboard — Denah Lantai</title>
+  <title>Project Monitoring Dashboard — Ceklis Denah Lantai</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -17,7 +17,7 @@
       --todo: #ef4444;
       --empty: #64748b;
       --accent: #38bdf8;
-      --empty-active: #facc15;
+      --check: #22c55e;
     }
 
     * { box-sizing: border-box; }
@@ -31,127 +31,54 @@
     header {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 20px;
+      padding: 12px 18px;
       background: var(--panel-2);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
-      z-index: 30;
+      z-index: 40;
     }
+    header h1 { margin: 0; font-size: 1rem; }
+    header p { margin: 2px 0 0; font-size: 0.78rem; color: var(--muted); }
 
-    .title-group h1 {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 700;
-    }
-    .title-group p {
-      margin: 2px 0 0;
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     select, button {
       background: var(--panel);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 0.85rem;
+      padding: 6px 11px;
+      font-size: 0.83rem;
       cursor: pointer;
     }
     button.active {
       background: var(--accent);
-      color: #062033;
+      color: #052033;
       border-color: var(--accent);
       font-weight: 700;
     }
-
-    .summary-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-      padding: 14px 20px 0;
+    button.pin-mode.active {
+      background: #f59e0b;
+      color: #1f1300;
+      border-color: #fbbf24;
     }
-
-    .stat-card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
-    }
-    .stat-card .label { font-size: 0.75rem; color: var(--muted); }
-    .stat-card .val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
-    .stat-card.empty-card { border-style: dashed; border-color: var(--empty); }
 
     .layout {
       display: grid;
-      grid-template-columns: 1.75fr 1fr;
+      grid-template-columns: 1.8fr 1fr;
       gap: 16px;
-      padding: 16px 20px 28px;
+      padding: 16px 18px 28px;
     }
-    @media (max-width: 1024px) {
-      .layout { grid-template-columns: 1fr; }
-    }
+    @media (max-width: 1024px) { .layout { grid-template-columns: 1fr; } }
 
     .panel {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 14px;
-    }
-
-    .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 14px;
-      font-size: 0.78rem;
-      color: var(--cbd, #e2e8f0);
-      margin-bottom: 10px;
-      padding: 8px 10px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-    }
-    .legend span { display: inline-flex; align-items: center; gap: 6px; }
-    .legend code {
-      font-size: 0.72rem;
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--border);
-      color: #7dd3fc;
-    }
-    .dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-      display: inline-block;
-      flex-shrink: 0;
-    }
-    .dot.done { background: var(--done); }
-    .dot.progress { background: var(--progress); }
-    .dot.todo { background: var(--todo); }
-    .dot.empty {
-      background: rgba(100, 116, 139, 0.35);
-      border: 1.5px dashed #cbd5e1;
-    }
-    .dot.opened {
-      background: rgba(56, 189, 248, 0.55);
-      border: 2px solid #7dd3fc;
-    }
-    .dot.opened-empty {
-      background: rgba(250, 204, 21, 0.45);
-      border: 2px dashed #fde047;
     }
 
     .floor-stage {
@@ -163,411 +90,415 @@
       overflow: hidden;
       min-height: 360px;
     }
-    .floor-stage img {
-      display: block;
-      width: 100%;
-      height: auto;
-      user-select: none;
-    }
+    .floor-stage.placing-pin { cursor: crosshair; }
+    .floor-stage img { display: block; width: 100%; height: auto; user-select: none; }
 
     .fp-hotspot {
       position: absolute;
       border-radius: 6px;
       border: 2px solid var(--todo);
-      background: rgba(239, 68, 68, 0.22);
+      background: rgba(239, 68, 68, 0.18);
       color: #fff;
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       font-weight: 700;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       padding: 2px;
       cursor: pointer;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
     }
-    .fp-hotspot .notation-tag {
-      font-size: 8.5px;
-      font-weight: 800;
-      line-height: 1.1;
-      padding: 1px 4px;
-      border-radius: 3px;
-      background: rgba(2, 6, 23, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      margin-bottom: 2px;
-      letter-spacing: 0.02em;
-    }
-    .fp-hotspot:hover {
-      transform: scale(1.03);
-      z-index: 10;
-    }
-    .fp-hotspot.status-done {
-      border-color: #22c55e;
-      background: rgba(22, 163, 74, 0.26);
-    }
-    .fp-hotspot.status-progress {
-      border-color: #fbbf24;
-      background: rgba(245, 158, 11, 0.28);
-    }
-    .fp-hotspot.status-todo {
-      border-color: #f87171;
-      background: rgba(239, 68, 68, 0.24);
-    }
+    .fp-hotspot.status-done { border-color: #22c55e; background: rgba(22, 163, 74, 0.22); }
+    .fp-hotspot.status-progress { border-color: #fbbf24; background: rgba(245, 158, 11, 0.24); }
     .fp-hotspot.is-empty {
       border: 2px dashed #cbd5e1;
       background: repeating-linear-gradient(
         -45deg,
-        rgba(71, 85, 105, 0.45),
-        rgba(71, 85, 105, 0.45) 6px,
+        rgba(71, 85, 105, 0.42),
+        rgba(71, 85, 105, 0.42) 6px,
         rgba(30, 41, 59, 0.65) 6px,
         rgba(30, 41, 59, 0.65) 12px
       );
-      color: #e2e8f0;
-    }
-    .fp-hotspot.is-empty::after {
-      content: "N-04 • Belum ada item";
-      position: absolute;
-      top: -18px;
-      left: 0;
-      font-size: 9px;
-      padding: 1px 5px;
-      border-radius: 4px;
-      background: #334155;
-      border: 1px solid #94a3b8;
-      color: #f8fafc;
-      white-space: nowrap;
-      pointer-events: none;
     }
 
-    /* Tanda warna + notasi saat area ruangan dibuka */
-    .fp-hotspot.is-selected,
-    .fp-hotspot.is-active {
+    /* Penanda posisi saat ruangan dibuka untuk diceklis */
+    .fp-hotspot.is-inspecting {
       outline: 3px solid var(--accent);
       outline-offset: 2px;
-      background: rgba(56, 189, 248, 0.34) !important;
-      border-color: #7dd3fc !important;
-      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35), 0 0 18px rgba(56, 189, 248, 0.65);
-      z-index: 25;
-      animation: activeRoomPulse 1.4s ease-in-out infinite;
+      background: rgba(56, 189, 248, 0.32) !important;
+      z-index: 20;
+      animation: inspectPulse 1.3s ease-in-out infinite;
     }
-    .fp-hotspot.is-selected::before {
-      content: "N-05 • DIBUKA";
+    .fp-hotspot.is-checked::after {
+      content: "✓";
       position: absolute;
-      top: -20px;
-      right: 0;
-      background: #0284c7;
-      color: #ffffff;
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 0.04em;
-      padding: 1px 6px;
-      border-radius: 4px;
+      top: -10px;
+      right: -10px;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--check);
+      color: #052e16;
+      font-size: 12px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      border: 2px solid #fff;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Pin posisi ceklis spesifik di dalam denah */
+    .check-pin {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      z-index: 30;
       pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .check-pin .bubble {
+      background: #0284c7;
+      color: #fff;
+      border: 2px solid #fff;
+      border-radius: 999px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 800;
       white-space: nowrap;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+    .check-pin.checked .bubble {
+      background: #16a34a;
+    }
+    .check-pin .stem {
+      width: 3px;
+      height: 10px;
+      background: #fff;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
     }
 
-    .fp-hotspot.is-empty.is-selected {
-      outline-color: var(--empty-active);
-      border-color: #fde047 !important;
-      background: rgba(250, 204, 21, 0.25) !important;
-    }
-    .fp-hotspot.is-empty.is-selected::before {
-      content: "N-06 • KOSONG";
-      background: #a16207;
-      color: #fef9c3;
+    @keyframes inspectPulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55); }
+      50% { box-shadow: 0 0 0 9px rgba(56, 189, 248, 0.08); }
     }
 
-    .fp-hotspot.dimmed {
-      opacity: 0.22;
+    .checklist-card {
+      margin-top: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
     }
-
-    @keyframes activeRoomPulse {
-      0%, 100% {
-        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45), 0 0 14px rgba(56, 189, 248, 0.55);
-      }
-      50% {
-        box-shadow: 0 0 0 7px rgba(56, 189, 248, 0.12), 0 0 22px rgba(56, 189, 248, 0.85);
-      }
+    .checklist-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .checklist-items {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid var(--border);
     }
 
     .room-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: 540px;
+      max-height: 580px;
       overflow-y: auto;
     }
     .room-item {
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 10px 12px;
-      background: var(--panel-2);
-      cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      cursor: pointer;
     }
-    .room-item.is-empty {
-      border-style: dashed;
-      border-color: #94a3b8;
-    }
-    .room-item.active {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
-      box-shadow: inset 0 0 0 1px var(--accent);
-    }
-    .badge {
+    .room-item.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
+    .pill {
       font-size: 0.72rem;
+      font-weight: 700;
       padding: 3px 8px;
       border-radius: 999px;
-      font-weight: 700;
+      border: 1px solid var(--border);
       white-space: nowrap;
     }
-    .badge.done { background: rgba(22, 163, 74, 0.2); color: #4ade80; border: 1px solid #22c55e; }
-    .badge.progress { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
-    .badge.todo { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
-    .badge.empty { background: rgba(100, 116, 139, 0.25); color: #e2e8f0; border: 1px dashed #cbd5e1; }
-
-    .detail-box {
-      margin-top: 12px;
-      padding: 12px;
-      border-radius: 9px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      font-size: 0.85rem;
-    }
-    .notice {
-      margin: 10px 20px 0;
-      padding: 10px 14px;
-      border-radius: 8px;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      color: #e0f2fe;
-      font-size: 0.83rem;
-      display: none;
-    }
+    .pill.done { color: #4ade80; border-color: #22c55e; background: rgba(22, 163, 74, 0.15); }
+    .pill.empty { color: #cbd5e1; border-style: dashed; }
   </style>
 </head>
 <body>
   <header>
-    <div class="title-group">
-      <h1>Project Monitoring Dashboard — Denah Lantai</h1>
-      <p id="syncStatus">Memuat data...</p>
+    <div>
+      <h1>Project Monitoring — Ceklis Posisi di Denah</h1>
+      <p id="statusText">Memuat denah...</p>
     </div>
     <div class="controls">
-      <button type="button" data-floor="LANTAI 1" class="floor-btn active">Lantai 1</button>
-      <button type="button" data-floor="LANTAI 2" class="floor-btn">Lantai 2</button>
-      <button type="button" data-floor="LANTAI 3" class="floor-btn">Lantai 3</button>
-      <select id="statusFilter" aria-label="Filter status ruangan">
-        <option value="ALL">Semua Status</option>
-        <option value="EMPTY">N-04 • Belum Ada Item / Konsep</option>
-        <option value="TODO">N-03 • To-Do</option>
-        <option value="PROGRESS">N-02 • In-Progress</option>
-        <option value="DONE">N-01 • Done</option>
-      </select>
-      <button type="button" id="refreshBtn">Refresh</button>
+      <button type="button" class="floor-btn active" data-floor="LANTAI 1">Lantai 1</button>
+      <button type="button" class="floor-btn" data-floor="LANTAI 2">Lantai 2</button>
+      <button type="button" class="floor-btn" data-floor="LANTAI 3">Lantai 3</button>
+      <button type="button" id="pinModeBtn" class="pin-mode">Set Titik Pin Ceklis</button>
+      <button type="button" id="resetChecksBtn">Reset Ceklis</button>
     </div>
   </header>
 
-  <div id="noticeBox" class="notice"></div>
-
-  <section class="summary-strip">
-    <div class="stat-card">
-      <div class="label">Total Ruangan Lantai</div>
-      <div class="val" id="statTotal">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="label">Progress Rata-Rata (Ber-Item)</div>
-      <div class="val" id="statAvg">0%</div>
-    </div>
-    <div class="stat-card empty-card">
-      <div class="label">N-04 • Belum Ada Konsep / Item</div>
-      <div class="val" id="statEmpty">0</div>
-    </div>
-    <div class="stat-card">
-      <div class="label">N-01 • Selesai (Done)</div>
-      <div class="val" id="statDone">0</div>
-    </div>
-  </section>
-
   <main class="layout">
     <section class="panel">
-      <div class="legend" aria-label="Legenda notasi warna">
-        <span><i class="dot done"></i> <code>N-01</code> Done</span>
-        <span><i class="dot progress"></i> <code>N-02</code> In-Progress</span>
-        <span><i class="dot todo"></i> <code>N-03</code> To-Do</span>
-        <span><i class="dot empty"></i> <code>N-04</code> Belum ada item / konsep</span>
-        <span><i class="dot opened"></i> <code>N-05</code> Sedang dibuka</span>
-        <span><i class="dot opened-empty"></i> <code>N-06</code> Dibuka (kosong)</span>
-      </div>
       <div class="floor-stage" id="floorStage">
         <img id="floorImage" src="assets/denah-lt1.webp" alt="Denah Lantai" />
         <div id="hotspotLayer"></div>
+        <div id="pinLayer"></div>
       </div>
-      <div class="detail-box" id="detailBox">
-        Klik salah satu kotak ruangan pada denah atau daftar di kanan untuk melihat detail pekerjaan.
+
+      <div class="checklist-card" id="checklistCard">
+        <div class="checklist-row">
+          <strong id="activeRoomTitle">Pilih ruangan untuk membuka ceklis</strong>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
+            <input type="checkbox" id="roomVerifiedCheckbox" disabled />
+            <span>Tandai posisi terverifikasi</span>
+          </label>
+        </div>
+        <div id="activeRoomMeta" style="font-size:0.78rem;color:var(--muted);">
+          Saat ruangan dibuka, kotaknya akan menyala di denah dan menampilkan pin posisi ceklis.
+        </div>
+        <div class="checklist-items" id="checklistItems"></div>
       </div>
     </section>
 
     <aside class="panel">
-      <h3 style="margin:0 0 10px;font-size:0.95rem;">Daftar Ruangan</h3>
+      <h3 style="margin:0 0 10px;font-size:0.95rem;">Daftar Ruangan (Klik untuk Ceklis)</h3>
       <div class="room-list" id="roomList"></div>
     </aside>
   </main>
 
   <script>
-    const API_URL = ""; // Opsional: isi URL Google Apps Script /exec jika ingin tarik data real-time
-
-    const NOTATIONS = {
-      DONE:     { code: "N-01", text: "Done" },
-      PROGRESS: { code: "N-02", text: "In-Progress" },
-      TODO:     { code: "N-03", text: "To-Do" },
-      EMPTY:    { code: "N-04", text: "Belum ada item" },
-      ACTIVE:   { code: "N-05", text: "Dibuka" },
-      ACTIVE_E: { code: "N-06", text: "Dibuka • Kosong" }
-    };
+    const STORAGE_KEY = "pm_dashboard_checklist_v1";
+    const DEFAULT_CHECKLIST = [
+      "Posisi & batas ruang sesuai denah",
+      "Kesiapan area / utilitas dasar",
+      "Kelengkapan konsep / item pekerjaan"
+    ];
 
     let floorPlans = {};
-    let recordsByRoom = new Map();
     let currentFloor = "LANTAI 1";
-    let currentFilter = "ALL";
     let selectedRoomCode = null;
+    let placingPinMode = false;
+    let checkState = loadCheckState();
 
-    function normalizeKey(val) {
-      return String(val || "").trim().toUpperCase();
+    function norm(v) { return String(v || "").trim().toUpperCase(); }
+
+    function loadCheckState() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+      catch { return {}; }
+    }
+    function saveCheckState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(checkState));
     }
 
-    function showNotice(msg) {
-      const box = document.getElementById("noticeBox");
-      box.textContent = msg;
-      box.style.display = msg ? "block" : "none";
-    }
-
-    async function loadFloorPlans() {
-      const res = await fetch("./floor-plans.json?t=" + Date.now());
-      if (!res.ok) throw new Error("Gagal memuat floor-plans.json (" + res.status + ")");
-      floorPlans = await res.json();
-    }
-
-    async function loadSheetRecords() {
-      recordsByRoom = new Map();
-      if (!API_URL) return;
-
-      const res = await fetch(API_URL + (API_URL.includes("?") ? "&" : "?") + "t=" + Date.now());
-      if (!res.ok) throw new Error("Gagal memuat data Apps Script (" + res.status + ")");
-      const payload = await res.json();
-      const rows = Array.isArray(payload) ? payload : (payload.data || payload.records || []);
-
-      for (const row of rows) {
-        const key = normalizeKey(row.noRuangan || row.kodeRuangan || row.roomId || row.nama);
-        if (!key) continue;
-        if (!recordsByRoom.has(key)) recordsByRoom.set(key, []);
-        recordsByRoom.get(key).push(row);
-      }
-    }
-
-    function evaluateRoom(roomDef) {
-      const key = normalizeKey(roomDef.noRuangan);
-      const nameKey = normalizeKey(roomDef.nama);
-      const items = recordsByRoom.get(key) || recordsByRoom.get(nameKey) || [];
-      const explicitNoScope = roomDef.hasScope === false;
-
-      if (explicitNoScope || items.length === 0) {
-        return {
-          status: "EMPTY",
-          notation: NOTATIONS.EMPTY.code,
-          label: `${NOTATIONS.EMPTY.code} • Belum ada item`,
-          progress: null,
-          items: [],
-          isEmpty: true
+    function getRoomCheck(room) {
+      const key = `${currentFloor}::${norm(room.noRuangan)}`;
+      if (!checkState[key]) {
+        checkState[key] = {
+          verified: false,
+          items: DEFAULT_CHECKLIST.map(() => false),
+          pin: { x: room.x + room.w / 2, y: room.y + room.h / 2 }
         };
       }
-
-      const progresses = items.map(r => {
-        const raw = Number(r.progress ?? r.persen ?? (String(r.status || "").toUpperCase() === "DONE" ? 100 : 0));
-        return Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 0;
-      });
-      const avg = Math.round(progresses.reduce((a, b) => a + b, 0) / progresses.length);
-
-      if (avg >= 100) {
-        return { status: "DONE", notation: NOTATIONS.DONE.code, label: `${NOTATIONS.DONE.code} • Done (100%)`, progress: 100, items, isEmpty: false };
-      }
-      if (avg > 0) {
-        return { status: "PROGRESS", notation: NOTATIONS.PROGRESS.code, label: `${NOTATIONS.PROGRESS.code} • In-Progress (${avg}%)`, progress: avg, items, isEmpty: false };
-      }
-      return { status: "TODO", notation: NOTATIONS.TODO.code, label: `${NOTATIONS.TODO.code} • To-Do (0%)`, progress: 0, items, isEmpty: false };
+      return checkState[key];
     }
 
-    function matchesFilter(evalData) {
-      if (currentFilter === "ALL") return true;
-      return evalData.status === currentFilter;
+    async function init() {
+      const res = await fetch("./floor-plans.json?t=" + Date.now());
+      floorPlans = await res.json();
+      const firstRooms = floorPlans[currentFloor]?.rooms || [];
+      if (firstRooms[0]) selectedRoomCode = firstRooms[0].noRuangan;
+      document.getElementById("statusText").textContent = "Siap — klik ruangan untuk menandai posisi ceklis di denah";
+      render();
     }
 
-    function findFloorByRoom(noRuangan) {
-      const target = normalizeKey(noRuangan);
-      for (const [floorName, plan] of Object.entries(floorPlans || {})) {
-        const found = (plan.rooms || []).find(r => normalizeKey(r.noRuangan) === target);
-        if (found) return { floorName, room: found };
-      }
-      return null;
+    function openRoomForChecklist(noRuangan) {
+      selectedRoomCode = noRuangan;
+      render();
+      const el = document.querySelector(`.fp-hotspot[data-room="${CSS.escape(norm(noRuangan))}"]`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
     }
 
-    function openRoomOnFloorPlan(noRuangan, { scrollIntoView = true } = {}) {
-      const match = findFloorByRoom(noRuangan);
-      if (!match) return;
-
-      if (currentFloor !== match.floorName) {
-        currentFloor = match.floorName;
-        document.querySelectorAll(".floor-btn").forEach(btn => {
-          btn.classList.toggle("active", btn.dataset.floor === currentFloor);
-        });
-      }
-
-      selectedRoomCode = match.room.noRuangan;
-      renderFloorPlan();
-      renderDetail(match.room, evaluateRoom(match.room));
-
-      const spot = document.querySelector(
-        `#hotspotLayer .fp-hotspot[data-room="${CSS.escape(normalizeKey(match.room.noRuangan))}"]`
-      );
-      if (spot && scrollIntoView) {
-        spot.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
-      }
-    }
-
-    function renderDetail(roomDef, evalData) {
-      const box = document.getElementById("detailBox");
-      if (!roomDef) {
-        box.innerHTML = "Klik salah satu kotak ruangan pada denah atau daftar di kanan untuk melihat detail pekerjaan.";
-        return;
-      }
-
-      const activeNotation = evalData.isEmpty ? NOTATIONS.ACTIVE_E.code : NOTATIONS.ACTIVE.code;
-      const badgeClass = evalData.isEmpty ? "empty" : evalData.status.toLowerCase();
-      const extraInfo = evalData.isEmpty
-        ? `<p style="margin:8px 0 0;color:#fde68a;">Notasi aktif: <strong>${activeNotation}</strong>. Ruangan ini belum memiliki konsep/item pekerjaan pada data monitoring.</p>`
-        : `<p style="margin:8px 0 0;color:#bae6fd;">Notasi aktif: <strong>${activeNotation}</strong> • Jumlah item pekerjaan: <strong>${evalData.items.length}</strong></p>`;
-
-      box.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <strong>${roomDef.nama} (${roomDef.noRuangan})</strong>
-          <span class="badge ${badgeClass}">${evalData.label}</span>
-        </div>
-        ${extraInfo}
-      `;
-    }
-
-    function renderFloorPlan() {
+    function render() {
       const plan = floorPlans[currentFloor];
       if (!plan) return;
 
       const img = document.getElementById("floorImage");
       const layer = document.getElementById("hotspotLayer");
+      const pinLayer = document.getElementById("pinLayer");
       const list = document.getElementById("roomList");
 
       img.src = plan.image;
-      img.alt
+      layer.innerHTML = "";
+      pinLayer.innerHTML = "";
+      list.innerHTML = "";
+
+      const rooms = plan.rooms || [];
+      let selectedRoom = null;
+
+      for (const room of rooms) {
+        const key = norm(room.noRuangan);
+        const state = getRoomCheck(room);
+        const isSelected = key === norm(selectedRoomCode);
+        if (isSelected) selectedRoom = room;
+
+        const isEmpty = room.hasScope === false;
+        const spot = document.createElement("div");
+        spot.className = [
+          "fp-hotspot",
+          isEmpty ? "is-empty" : "status-progress",
+          isSelected ? "is-inspecting" : "",
+          state.verified ? "is-checked" : ""
+        ].filter(Boolean).join(" ");
+        spot.dataset.room = key;
+        spot.style.left = `${room.x}%`;
+        spot.style.top = `${room.y}%`;
+        spot.style.width = `${room.w}%`;
+        spot.style.height = `${room.h}%`;
+        spot.textContent = room.noRuangan;
+        spot.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openRoomForChecklist(room.noRuangan);
+        });
+        layer.appendChild(spot);
+
+        // Pin posisi ceklis muncul jika ruangan sedang dibuka ATAU sudah terverifikasi
+        if (isSelected || state.verified) {
+          const pin = document.createElement("div");
+          pin.className = `check-pin ${state.verified ? "checked" : ""}`;
+          pin.style.left = `${state.pin.x}%`;
+          pin.style.top = `${state.pin.y}%`;
+          pin.innerHTML = `
+            <div class="bubble">${state.verified ? "✓ " : "◎ "}${room.noRuangan}</div>
+            <div class="stem"></div>
+          `;
+          pinLayer.appendChild(pin);
+        }
+
+        const row = document.createElement("div");
+        row.className = `room-item ${isSelected ? "active" : ""}`;
+        row.innerHTML = `
+          <div>
+            <div style="font-weight:700;font-size:0.85rem;">${room.nama}</div>
+            <div style="font-size:0.74rem;color:var(--muted);">${room.noRuangan} • Pin (${state.pin.x.toFixed(0)}%, ${state.pin.y.toFixed(0)}%)</div>
+          </div>
+          <span class="pill ${state.verified ? "done" : (isEmpty ? "empty" : "")}">
+            ${state.verified ? "Terceklis" : (isEmpty ? "Tanpa Konsep" : "Ceklis")}
+          </span>
+        `;
+        row.addEventListener("click", () => openRoomForChecklist(room.noRuangan));
+        list.appendChild(row);
+      }
+
+      renderChecklistPanel(selectedRoom);
+    }
+
+    function renderChecklistPanel(room) {
+      const title = document.getElementById("activeRoomTitle");
+      const meta = document.getElementById("activeRoomMeta");
+      const masterCb = document.getElementById("roomVerifiedCheckbox");
+      const container = document.getElementById("checklistItems");
+      container.innerHTML = "";
+
+      if (!room) {
+        title.textContent = "Pilih ruangan untuk membuka ceklis";
+        masterCb.disabled = true;
+        masterCb.checked = false;
+        return;
+      }
+
+      const state = getRoomCheck(room);
+      title.textContent = `Ceklis: ${room.nama} (${room.noRuangan})`;
+      meta.textContent = `Posisi pin di denah: X ${state.pin.x.toFixed(1)}%, Y ${state.pin.y.toFixed(1)}% — aktifkan "Set Titik Pin Ceklis" lalu klik denah untuk memindahkan posisi.`;
+
+      masterCb.disabled = false;
+      masterCb.checked = state.verified;
+      masterCb.onchange = () => {
+        state.verified = masterCb.checked;
+        saveCheckState();
+        render();
+      };
+
+      DEFAULT_CHECKLIST.forEach((label, idx) => {
+        const div = document.createElement("label");
+        div.className = "check-item";
+        div.innerHTML = `<input type="checkbox" ${state.items[idx] ? "checked" : ""} /> <span>${label}</span>`;
+        const cb = div.querySelector("input");
+        cb.onchange = () => {
+          state.items[idx] = cb.checked;
+          if (state.items.every(Boolean)) state.verified = true;
+          saveCheckState();
+          render();
+        };
+        container.appendChild(div);
+      });
+    }
+
+    document.querySelectorAll(".floor-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".floor-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFloor = btn.dataset.floor;
+        const rooms = floorPlans[currentFloor]?.rooms || [];
+        selectedRoomCode = rooms[0]?.noRuangan || null;
+        render();
+      });
+    });
+
+    const pinModeBtn = document.getElementById("pinModeBtn");
+    const stage = document.getElementById("floorStage");
+    pinModeBtn.addEventListener("click", () => {
+      placingPinMode = !placingPinMode;
+      pinModeBtn.classList.toggle("active", placingPinMode);
+      stage.classList.toggle("placing-pin", placingPinMode);
+    });
+
+    stage.addEventListener("click", (e) => {
+      if (!placingPinMode || !selectedRoomCode) return;
+      const room = (floorPlans[currentFloor]?.rooms || []).find(r => norm(r.noRuangan) === norm(selectedRoomCode));
+      if (!room) return;
+      const rect = stage.getBoundingClientRect();
+      const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+      const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+      const state = getRoomCheck(room);
+      state.pin = { x, y };
+      saveCheckState();
+      placingPinMode = false;
+      pinModeBtn.classList.remove("active");
+      stage.classList.remove("placing-pin");
+      render();
+    });
+
+    document.getElementById("resetChecksBtn").addEventListener("click", () => {
+      checkState = {};
+      saveCheckState();
+      render();
+    });
+
+    init();
+  </script>
+</body>
+</html>
