@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>Project Monitoring Dashboard</title>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -40,6 +40,7 @@
     .btn.pdf { background: #dc2626; border-color: #dc2626; }
     .btn.warn { background: #d97706; border-color: #d97706; }
     .btn.light { background: #fff; color: var(--ink); border-color: var(--line); }
+    .btn.light.active-toggle { background: #dbeafe; border-color: var(--blue); color: var(--navy); }
 
     .container { max-width: 1400px; margin: 0 auto; padding: 14px 18px 48px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
@@ -62,16 +63,30 @@
     .denah-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
     .denah-stage { position: relative; width: 100%; background: #0f172a; border: 1px solid var(--line); border-radius: 6px; overflow: auto; max-height: 540px; }
     .denah-stage img { display: block; width: 100%; height: auto; user-select: none; }
-    .pos-marker {
-      position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px; border-radius: 999px;
-      background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(37,99,235,0.35), 0 4px 12px rgba(0,0,0,0.45);
-      pointer-events: none; z-index: 10;
+
+    .room-pin {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 14px; height: 14px; border-radius: 999px;
+      background: #0f3561; border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      cursor: pointer; z-index: 8; transition: transform 0.12s ease;
     }
-    .pos-label {
-      position: absolute; transform: translate(-50%, calc(-100% - 14px)); background: var(--navy); color: #fff;
-      font-size: 0.74rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.35); pointer-events: none; z-index: 11;
+    .room-pin:hover { transform: translate(-50%, -50%) scale(1.25); z-index: 14; }
+    .room-pin.active {
+      width: 22px; height: 22px; background: #2563eb; border-width: 3px;
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45);
+      z-index: 15;
     }
+    .room-tag {
+      display: none;
+      position: absolute; transform: translate(-50%, calc(-100% - 10px));
+      background: rgba(15, 53, 97, 0.94); color: #fff;
+      font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      white-space: nowrap; pointer-events: none; z-index: 10;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+    .room-tag.active, .denah-stage.show-all-labels .room-tag { display: block; }
+    .room-tag.active { background: #1d4ed8; z-index: 16; }
 
     .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     .filters input, .filters select { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 0.84rem; color: var(--ink); }
@@ -132,19 +147,18 @@
       <div class="denah-top">
         <div>
           <strong id="denahTitle">Denah LANTAI 1</strong>
-          <span id="denahSubtitle" style="margin-left:8px;font-size:0.82rem;color:var(--muted);">Pilih ruangan untuk melihat posisinya</span>
+          <span id="denahSubtitle" style="margin-left:8px;font-size:0.82rem;color:var(--muted);">Klik titik ruangan pada denah atau pilih ruangan</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn light" data-floor="LANTAI 1">Lantai 1</button>
           <button type="button" class="btn light" data-floor="LANTAI 2">Lantai 2</button>
           <button type="button" class="btn light" data-floor="LANTAI 3">Lantai 3</button>
+          <button type="button" class="btn light" id="btnToggleLabels">Label Semua</button>
           <button type="button" class="btn light" id="btnCloseDenah">Tutup</button>
         </div>
       </div>
       <div class="denah-stage" id="denahStage">
         <img id="denahImg" src="assets/denah-lt1.webp" alt="Denah Lantai" />
-        <div id="posMarker" class="pos-marker" style="display:none;"></div>
-        <div id="posLabel" class="pos-label" style="display:none;"></div>
       </div>
     </section>
 
@@ -192,6 +206,7 @@
     let expandedRooms = new Set();
     let pendingFotoItemId = null;
     let onlyWithFoto = false;
+    let showAllLabels = false;
 
     const norm = v => String(v || "").trim().toUpperCase().replace(/^#/, "");
     const makeKey = (floor, code, name) => `${String(floor || "").trim().toUpperCase()}::${norm(code) || String(name || "").trim().toUpperCase()}`;
@@ -313,36 +328,65 @@
       setSyncStatus("Sumber: SAMPLE_ITEMS");
     }
 
+    function renderAllPinsOnFloor(floor, activeKey = null) {
+      const stage = document.getElementById("denahStage");
+      stage.classList.toggle("show-all-labels", showAllLabels);
+      stage.querySelectorAll(".room-pin, .room-tag").forEach(el => el.remove());
+
+      const entries = Object.entries(roomCoords).filter(([, c]) => c.floor === floor);
+      for (const [key, c] of entries) {
+        const isActive = key === activeKey;
+
+        const pin = document.createElement("div");
+        pin.className = `room-pin ${isActive ? "active" : ""}`;
+        pin.style.left = `${c.x}%`;
+        pin.style.top = `${c.y}%`;
+        pin.title = `${c.nama} (${c.noRuangan})`;
+
+        const tag = document.createElement("div");
+        tag.className = `room-tag ${isActive ? "active" : ""}`;
+        tag.style.left = `${c.x}%`;
+        tag.style.top = `${c.y}%`;
+        tag.textContent = `${c.nama} (${c.noRuangan})`;
+
+        pin.addEventListener("mouseenter", () => { tag.style.display = "block"; });
+        pin.addEventListener("mouseleave", () => { if (!isActive && !showAllLabels) tag.style.display = ""; });
+        pin.addEventListener("click", (e) => {
+          e.stopPropagation();
+          expandedRooms.add(key);
+          showRoomOnDenah(key, false);
+        });
+
+        stage.appendChild(pin);
+        stage.appendChild(tag);
+      }
+    }
+
+    function openFloorDenah(floor, activeKey = null) {
+      selectedFloor = floor;
+      document.getElementById("denahPanel").classList.add("open");
+      document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
+      document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+      renderAllPinsOnFloor(floor, activeKey);
+    }
+
     function showRoomOnDenah(key, scroll = true) {
       const c = roomCoords[key];
       const it = items.find(x => makeKey(x.floor, x.noRuangan, x.namaRuangan) === key);
       const fl = c?.floor || it?.floor || selectedFloor;
-      selectedFloor = fl;
       activeRoomKey = key;
 
-      document.getElementById("denahPanel").classList.add("open");
-      document.getElementById("denahImg").src = FLOOR_IMAGES[fl];
-      document.getElementById("denahTitle").textContent = `Denah ${fl}`;
+      openFloorDenah(fl, key);
 
-      const marker = document.getElementById("posMarker");
-      const label = document.getElementById("posLabel");
       const nama = it?.namaRuangan || c?.nama || "";
       const kode = it?.noRuangan || c?.noRuangan || "";
+      document.getElementById("denahSubtitle").textContent = c
+        ? `${nama} (${kode}) — menampilkan semua titik di ${fl}`
+        : `${nama} (${kode}) — koordinat belum ada di floor-plans.json`;
 
-      if (c) {
-        marker.style.display = "block";
-        marker.style.left = `${c.x}%`;
-        marker.style.top = `${c.y}%`;
-        label.style.display = "block";
-        label.style.left = `${c.x}%`;
-        label.style.top = `${c.y}%`;
-        label.textContent = `${nama} (${kode})`;
-        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — ${c.x.toFixed(0)}%, ${c.y.toFixed(0)}%`;
-        if (scroll) marker.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
-      } else {
-        marker.style.display = "none";
-        label.style.display = "none";
-        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — koordinat belum ada di floor-plans.json`;
+      const activePin = document.querySelector("#denahStage .room-pin.active");
+      if (scroll && activePin) {
+        activePin.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
       }
       render();
     }
@@ -373,11 +417,8 @@
           <div class="bar"><i style="width:${pct}%"></i></div>
         `;
         card.addEventListener("click", () => {
-          selectedFloor = fl;
           document.getElementById("filterFloor").value = fl;
-          document.getElementById("denahPanel").classList.add("open");
-          document.getElementById("denahImg").src = FLOOR_IMAGES[fl];
-          document.getElementById("denahTitle").textContent = `Denah ${fl}`;
+          openFloorDenah(fl, activeRoomKey);
           render();
         });
         wrap.appendChild(card);
@@ -453,10 +494,7 @@
         `;
         sec.querySelector(".floor-expand").addEventListener("click", () => { roomMap.forEach((_, k) => expandedRooms.add(k)); render(); });
         sec.querySelector(".floor-collapse").addEventListener("click", () => { roomMap.forEach((_, k) => expandedRooms.delete(k)); render(); });
-        sec.querySelector(".floor-denah").addEventListener("click", () => {
-          selectedFloor = fl; document.getElementById("denahPanel").classList.add("open");
-          document.getElementById("denahImg").src = FLOOR_IMAGES[fl]; document.getElementById("denahTitle").textContent = `Denah ${fl}`;
-        });
+        sec.querySelector(".floor-denah").addEventListener("click", () => openFloorDenah(fl, activeRoomKey));
 
         for (const rm of roomMap.values()) {
           const isOpen = expandedRooms.has(rm.key);
@@ -548,31 +586,118 @@
       return { floorRows, itemCols, rooms };
     }
 
-    function exportMatrixXlsx() {
-      const wb = XLSX.utils.book_new();
+    async function exportMatrixXlsx() {
+      const wb = new ExcelJS.Workbook();
+      const dateStr = new Date().toISOString().slice(0, 10);
+
+      const navyFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0F3561" } };
+      const floorFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFCE4D6" } };
+      const grpFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
+      const hdrFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDBEAFE" } };
+      const doneFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF92D050" } };
+      const zebraFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
+
+      const thinBorder = {
+        top: { style: "thin", color: { argb: "FF94A3B8" } },
+        left: { style: "thin", color: { argb: "FF94A3B8" } },
+        bottom: { style: "thin", color: { argb: "FF94A3B8" } },
+        right: { style: "thin", color: { argb: "FF94A3B8" } }
+      };
+
       for (const fl of FLOORS) {
         const { floorRows, itemCols, rooms } = buildMatrixByFloor(fl);
         if (!floorRows.length) continue;
 
-        const cols = itemCols.map(([it]) => it);
-        const totalCols = 2 + cols.length;
-        const aoa = [
-          ["MONITORING PENYELESAIAN PEKERJAAN", ...Array(totalCols - 1).fill("")],
-          [fl, "", ...Array(totalCols - 2).fill("")],
-          Array(totalCols).fill(""),
-          ["NO", "NAMA RUANGAN", ...cols],
-          ...rooms.map(rm => [rm.code, rm.name, ...cols.map(col => (rm.checks.get(col) ? "√" : ""))])
-        ];
+        const ws = wb.addWorksheet(fl, { views: [{ state: "frozen", xSplit: 2, ySplit: 4 }] });
+        const totalCols = 2 + itemCols.length;
 
-        const ws = XLSX.utils.aoa_to_sheet(aoa);
-        ws["!merges"] = [
-          { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
-          { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } }
-        ];
-        ws["!cols"] = [{ wch: 8 }, { wch: 36 }, ...cols.map(() => ({ wch: 15 }))];
-        XLSX.utils.book_append_sheet(wb, ws, fl);
+        ws.mergeCells(1, 1, 1, totalCols);
+        const titleCell = ws.getCell(1, 1);
+        titleCell.value = "MONITORING PENYELESAIAN PEKERJAAN";
+        titleCell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 12 };
+        titleCell.fill = navyFill;
+        titleCell.alignment = { horizontal: "center", vertical: "middle" };
+        ws.getRow(1).height = 26;
+
+        ws.mergeCells(2, 1, 2, 2);
+        const flCell = ws.getCell(2, 1);
+        flCell.value = fl;
+        flCell.font = { bold: true, color: { argb: "FF0F172A" }, size: 10 };
+        flCell.fill = floorFill;
+        flCell.alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+
+        const groups = [];
+        itemCols.forEach(([item, disp], idx) => {
+          const colIdx = 3 + idx;
+          const last = groups[groups.length - 1];
+          if (last && last.disp === disp) last.end = colIdx;
+          else groups.push({ disp, start: colIdx, end: colIdx });
+        });
+        for (const g of groups) {
+          if (g.end > g.start) ws.mergeCells(2, g.start, 2, g.end);
+          const gc = ws.getCell(2, g.start);
+          gc.value = g.disp;
+          gc.font = { bold: true, color: { argb: "FF0F172A" }, size: 9 };
+          gc.fill = grpFill;
+          gc.alignment = { horizontal: "center", vertical: "middle" };
+        }
+        for (let c = 1; c <= totalCols; c++) ws.getCell(2, c).border = thinBorder;
+        ws.getRow(2).height = 22;
+        ws.getRow(3).height = 8;
+
+        const hdrRow = ws.getRow(4);
+        hdrRow.height = 28;
+        ["NO", "NAMA RUANGAN", ...itemCols.map(([it]) => it)].forEach((h, i) => {
+          const cell = hdrRow.getCell(i + 1);
+          cell.value = h;
+          cell.font = { bold: true, color: { argb: "FF0F3561" }, size: 9 };
+          cell.fill = hdrFill;
+          cell.border = thinBorder;
+          cell.alignment = { horizontal: i === 1 ? "left" : "center", vertical: "middle", wrapText: true };
+        });
+
+        rooms.forEach((rm, rIdx) => {
+          const row = ws.getRow(5 + rIdx);
+          row.height = 20;
+
+          const cNo = row.getCell(1);
+          cNo.value = rm.code;
+          cNo.alignment = { horizontal: "center", vertical: "middle" };
+          cNo.font = { bold: true, size: 9 };
+          cNo.border = thinBorder;
+          if (rIdx % 2 === 1) cNo.fill = zebraFill;
+
+          const cRm = row.getCell(2);
+          cRm.value = rm.name;
+          cRm.alignment = { horizontal: "left", vertical: "middle" };
+          cRm.font = { size: 9 };
+          cRm.border = thinBorder;
+          if (rIdx % 2 === 1) cRm.fill = zebraFill;
+
+          itemCols.forEach(([it], idx) => {
+            const cell = row.getCell(3 + idx);
+            const done = rm.checks.get(it);
+            cell.value = done ? "√" : "";
+            cell.alignment = { horizontal: "center", vertical: "middle" };
+            cell.font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
+            cell.border = thinBorder;
+            if (done) cell.fill = doneFill;
+          });
+        });
+
+        ws.getColumn(1).width = 9;
+        ws.getColumn(2).width = 36;
+        for (let c = 3; c <= totalCols; c++) ws.getColumn(c).width = 16;
       }
-      XLSX.writeFile(wb, `monitoring-matrix-${new Date().toISOString().slice(0, 10)}.xlsx`);
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `monitoring-matrix-${dateStr}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     function exportPdfReport() {
@@ -591,47 +716,21 @@
           else groups.push({ disp, items: [item] });
         }
 
-        const groupTh = groups
-          .map(g => `<th colspan="${g.items.length}" class="grp">${escapeHtml(g.disp)}</th>`)
-          .join("");
-
-        const itemTh = itemCols
-          .map(([it]) => `<th class="sub">${escapeHtml(it)}</th>`)
-          .join("");
-
+        const groupTh = groups.map(g => `<th colspan="${g.items.length}" class="grp">${escapeHtml(g.disp)}</th>`).join("");
+        const itemTh = itemCols.map(([it]) => `<th class="sub">${escapeHtml(it)}</th>`).join("");
         const rowsHtml = rooms.map((rm, rIdx) => {
-          const cells = itemCols.map(([it]) => {
-            const done = rm.checks.get(it);
-            return done ? `<td class="chk done">√</td>` : `<td class="chk"></td>`;
-          }).join("");
-          return `
-            <tr class="${rIdx % 2 === 1 ? "zebra" : ""}">
-              <td class="no">${escapeHtml(rm.code)}</td>
-              <td class="room">${escapeHtml(rm.name)}</td>
-              ${cells}
-            </tr>
-          `;
+          const cells = itemCols.map(([it]) => (rm.checks.get(it) ? `<td class="chk done">√</td>` : `<td class="chk"></td>`)).join("");
+          return `<tr class="${rIdx % 2 === 1 ? "zebra" : ""}"><td class="no">${escapeHtml(rm.code)}</td><td class="room">${escapeHtml(rm.name)}</td>${cells}</tr>`;
         }).join("");
 
         return `
           <div class="page ${idx > 0 ? "break" : ""}">
             <div class="title">MONITORING PENYELESAIAN PEKERJAAN</div>
             <table>
-              <colgroup>
-                <col class="col-no" />
-                <col class="col-room" />
-                ${itemCols.map(() => `<col />`).join("")}
-              </colgroup>
+              <colgroup><col class="col-no" /><col class="col-room" />${itemCols.map(() => `<col />`).join("")}</colgroup>
               <thead>
-                <tr>
-                  <th colspan="2" class="floor-banner">${escapeHtml(fl)}</th>
-                  ${groupTh}
-                </tr>
-                <tr>
-                  <th class="meta-h">NO</th>
-                  <th class="meta-h">NAMA RUANGAN</th>
-                  ${itemTh}
-                </tr>
+                <tr><th colspan="2" class="floor-banner">${escapeHtml(fl)}</th>${groupTh}</tr>
+                <tr><th class="meta-h">NO</th><th class="meta-h">NAMA RUANGAN</th>${itemTh}</tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
             </table>
@@ -655,10 +754,7 @@
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { margin: 0; font-family: Arial, sans-serif; color: #0f172a; }
     .page.break { page-break-before: always; }
-    .title {
-      background: #0f3561; color: #fff; font-weight: 700; font-size: 11pt;
-      text-align: center; padding: 6px 8px; border: 1px solid #0f3561;
-    }
+    .title { background: #0f3561; color: #fff; font-weight: 700; font-size: 11pt; text-align: center; padding: 6px 8px; border: 1px solid #0f3561; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     col.col-no { width: 42px; }
     col.col-room { width: 165px; }
@@ -676,9 +772,7 @@
 </head>
 <body>
   ${sectionsHtml}
-  <script>
-    window.onload = () => setTimeout(() => { window.print(); }, 250);
-  <\/script>
+  <script>window.onload = () => setTimeout(() => { window.print(); }, 250);<\/script>
 </body>
 </html>`);
       win.document.close();
@@ -686,17 +780,19 @@
 
     function bindEvents() {
       document.getElementById("btnDenah").addEventListener("click", () => {
-        const p = document.getElementById("denahPanel"); p.classList.toggle("open");
-        document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
-        document.getElementById("denahTitle").textContent = `Denah ${selectedFloor}`;
+        const p = document.getElementById("denahPanel");
+        const willOpen = !p.classList.contains("open");
+        p.classList.toggle("open", willOpen);
+        if (willOpen) openFloorDenah(selectedFloor, activeRoomKey);
       });
       document.getElementById("btnCloseDenah").addEventListener("click", () => document.getElementById("denahPanel").classList.remove("open"));
+      document.getElementById("btnToggleLabels").addEventListener("click", e => {
+        showAllLabels = !showAllLabels;
+        e.target.classList.toggle("active-toggle", showAllLabels);
+        renderAllPinsOnFloor(selectedFloor, activeRoomKey);
+      });
       document.querySelectorAll("#denahPanel [data-floor]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          selectedFloor = btn.dataset.floor;
-          document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
-          document.getElementById("denahTitle").textContent = `Denah ${selectedFloor}`;
-        });
+        btn.addEventListener("click", () => openFloorDenah(btn.dataset.floor, activeRoomKey));
       });
       document.getElementById("btnFotos").addEventListener("click", e => { onlyWithFoto = !onlyWithFoto; e.target.classList.toggle("primary", onlyWithFoto); render(); });
       document.getElementById("btnExpandAll").addEventListener("click", () => { items.forEach(it => expandedRooms.add(makeKey(it.floor, it.noRuangan, it.namaRuangan))); render(); });
