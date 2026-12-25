@@ -58,6 +58,7 @@
     button.primary { background: var(--blue); color: #fff; }
     button.success { background: var(--green); color: #fff; }
     button.ghost { background: rgba(255,255,255,0.14); color: #fff; }
+    button.ghost.active { background: #fff; color: var(--navy); }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .container { max-width: 1440px; margin: 16px auto; padding: 0 14px 40px; }
@@ -99,10 +100,82 @@
     .status-banner.ok { background: var(--green-bg); color: #166534; }
     .status-banner.err { background: var(--red-bg); color: #991b1b; }
 
+    /* Denah per lantai + tanda posisi aktif */
+    .floor-plan-panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+    .floor-plan-head {
+      background: #f8fafc;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .active-room-pill {
+      margin-left: 8px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      display: none;
+    }
+    .active-room-pill.show { display: inline-block; }
+    .active-room-pill.done { background: var(--green-bg); color: var(--green); }
+    .active-room-pill.prog { background: var(--amber-bg); color: var(--amber); }
+    .active-room-pill.todo { background: var(--red-bg); color: var(--red); }
+
+    .plan-stage { position: relative; width: 100%; background: #0f172a; }
+    .plan-stage img { display: block; width: 100%; height: auto; }
+    .plan-overlay { position: absolute; inset: 0; }
+    .room-hotspot {
+      position: absolute;
+      border: 2px solid rgba(15, 23, 42, 0.35);
+      background: rgba(148, 163, 184, 0.16);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .room-hotspot.done { background: rgba(22, 163, 74, 0.18); border-color: rgba(22, 163, 74, 0.65); }
+    .room-hotspot.prog { background: rgba(217, 119, 6, 0.20); border-color: rgba(217, 119, 6, 0.75); }
+    .room-hotspot.todo { background: rgba(220, 38, 38, 0.16); border-color: rgba(220, 38, 38, 0.65); }
+    .room-hotspot.is-active {
+      z-index: 5;
+      border-width: 3px;
+      transform: scale(1.01);
+      animation: pulseActive 1.6s infinite;
+    }
+    .room-hotspot.is-active.done {
+      background: rgba(22, 163, 74, 0.48);
+      border-color: #16a34a;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.5);
+    }
+    .room-hotspot.is-active.prog {
+      background: rgba(245, 158, 11, 0.50);
+      border-color: #d97706;
+      box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.55);
+    }
+    .room-hotspot.is-active.todo {
+      background: rgba(239, 68, 68, 0.48);
+      border-color: #dc2626;
+      box-shadow: 0 0 0 4px rgba(248, 113, 113, 0.55);
+    }
+    @keyframes pulseActive {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.18); }
+    }
+
     .floor-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
     .floor-header { background: var(--navy); color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
     .room-card { border-top: 1px solid var(--line); }
     .room-header { padding: 10px 16px; background: #f8fafc; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
+    .room-header.active-room { background: #eff6ff; border-left: 4px solid var(--blue); }
     .room-title { font-weight: 700; }
     .room-code { color: var(--muted); font-size: 0.85rem; }
     .room-meta { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
@@ -138,6 +211,7 @@
   <header class="topbar">
     <h1>Project Monitoring Dashboard</h1>
     <div class="toolbar">
+      <button class="ghost" id="btnTogglePlan">Denah Lantai</button>
       <button class="ghost" id="btnGallery">Foto tersimpan</button>
       <button class="ghost" id="btnExpandAll">Buka Semua Ruang</button>
       <button class="ghost" id="btnCollapseAll">Kecilkan Semua Ruang</button>
@@ -161,6 +235,23 @@
         <option value="Proses">Proses</option>
         <option value="Belum Selesai">Belum Selesai</option>
       </select>
+    </section>
+
+    <section id="floorPlanPanel" class="floor-plan-panel" style="display:none;">
+      <div class="floor-plan-head">
+        <div>
+          <strong id="planFloorTitle">Denah Lantai</strong>
+          <span id="planActiveRoomBadge" class="active-room-pill"></span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="planFloorSelect"></select>
+          <button id="btnHidePlan">Sembunyikan</button>
+        </div>
+      </div>
+      <div class="plan-stage">
+        <img id="planImg" alt="Denah lantai aktif" />
+        <div id="planOverlay" class="plan-overlay"></div>
+      </div>
     </section>
 
     <section id="dashboardContent"></section>
@@ -195,8 +286,11 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbzO9vStjbfcFkCONSfwTatY_mc2gOyTfnTKI9mQBGLL0vv-DbVfUQ__xtHKCyiEN9A_Tg/exec';
 
     let rows = [];
+    let floorPlans = {};
     let expandedFloors = new Set();
     let expandedRooms = new Set();
+    let activeRoomDetail = null; // { floor, noRuangan, namaRuangan }
+    let showFloorPlan = false;
     let activeUploadTargetId = null;
     const uploadControllers = new Map();
 
@@ -252,6 +346,15 @@
         Catatan: String(raw.Catatan ?? '').trim(),
         DOKUMENTASI: docUrl
       };
+    }
+
+    async function loadFloorPlans() {
+      try {
+        const res = await fetch(`./floor-plans.json?t=${Date.now()}`);
+        if (res.ok) floorPlans = await res.json();
+      } catch {
+        floorPlans = {};
+      }
     }
 
     async function postApi(payload, signal = null) {
@@ -345,6 +448,30 @@
       });
     }
 
+    function statusClass(status) {
+      if (status === 'Selesai') return 'done';
+      if (status === 'Proses') return 'prog';
+      return 'todo';
+    }
+
+    function nextStatus(status) {
+      if (status === 'Belum Selesai') return 'Proses';
+      if (status === 'Proses') return 'Selesai';
+      return 'Belum Selesai';
+    }
+
+    function getRoomStatusClass(floor, noRuangan, namaRuangan) {
+      const list = rows.filter(r =>
+        r.Lantai === floor &&
+        (String(r.NoRuangan) === String(noRuangan) || (namaRuangan && r.NamaRuangan === namaRuangan))
+      );
+      if (!list.length) return 'todo';
+      const done = list.filter(r => r.Status === 'Selesai').length;
+      if (done === list.length) return 'done';
+      if (done > 0 || list.some(r => r.Status === 'Proses')) return 'prog';
+      return 'todo';
+    }
+
     function renderSummary() {
       const floors = [...new Set(rows.map(r => r.Lantai).filter(Boolean))];
       $('summaryGrid').innerHTML = floors.map(fl => {
@@ -366,21 +493,80 @@
           const fl = card.dataset.floor;
           $('fFloor').value = $('fFloor').value === fl ? '' : fl;
           expandedFloors.add(fl);
+          activeRoomDetail = null;
           renderAll();
         });
       });
     }
 
-    function statusClass(status) {
-      if (status === 'Selesai') return 'done';
-      if (status === 'Proses') return 'prog';
-      return 'todo';
-    }
+    function renderFloorPlan() {
+      const panel = $('floorPlanPanel');
+      const btnToggle = $('btnTogglePlan');
+      const floors = [...new Set(rows.map(r => r.Lantai).filter(Boolean))];
+      const targetFloor = (activeRoomDetail && activeRoomDetail.floor) || $('fFloor').value || floors[0] || '';
+      const plan = floorPlans[targetFloor];
 
-    function nextStatus(status) {
-      if (status === 'Belum Selesai') return 'Proses';
-      if (status === 'Proses') return 'Selesai';
-      return 'Belum Selesai';
+      btnToggle.classList.toggle('active', showFloorPlan);
+
+      if (!showFloorPlan || !targetFloor || !plan) {
+        panel.style.display = 'none';
+        return;
+      }
+
+      panel.style.display = 'block';
+      $('planFloorTitle').textContent = `Denah ${targetFloor}`;
+      $('planFloorSelect').innerHTML = floors
+        .map(f => `<option value="${esc(f)}" ${f === targetFloor ? 'selected' : ''}>${esc(f)}</option>`)
+        .join('');
+      $('planImg').src = plan.image;
+
+      const badge = $('planActiveRoomBadge');
+      if (activeRoomDetail && activeRoomDetail.floor === targetFloor) {
+        const st = getRoomStatusClass(targetFloor, activeRoomDetail.noRuangan, activeRoomDetail.namaRuangan);
+        badge.textContent = `Posisi aktif: ${activeRoomDetail.namaRuangan || activeRoomDetail.noRuangan}`;
+        badge.className = `active-room-pill show ${st}`;
+      } else {
+        badge.className = 'active-room-pill';
+        badge.textContent = '';
+      }
+
+      $('planOverlay').innerHTML = (plan.rooms || []).map(rm => {
+        const st = getRoomStatusClass(targetFloor, rm.noRuangan, rm.nama);
+        const isActive =
+          activeRoomDetail &&
+          activeRoomDetail.floor === targetFloor &&
+          (String(activeRoomDetail.noRuangan) === String(rm.noRuangan) ||
+           (rm.nama && activeRoomDetail.namaRuangan === rm.nama));
+
+        return `
+          <button type="button"
+            class="room-hotspot ${st} ${isActive ? 'is-active' : ''}"
+            style="left:${rm.x}%;top:${rm.y}%;width:${rm.w}%;height:${rm.h}%;"
+            title="${esc(rm.nama || rm.noRuangan)}"
+            data-plan-floor="${esc(targetFloor)}"
+            data-plan-code="${esc(rm.noRuangan)}"
+            data-plan-name="${esc(rm.nama || '')}">
+          </button>
+        `;
+      }).join('');
+
+      $('planOverlay').querySelectorAll('.room-hotspot').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const fl = btn.dataset.planFloor;
+          const code = btn.dataset.planCode;
+          const name = btn.dataset.planName;
+          const match = rows.find(r => r.Lantai === fl && (String(r.NoRuangan) === code || r.NamaRuangan === name));
+          activeRoomDetail = {
+            floor: fl,
+            noRuangan: match ? match.NoRuangan : code,
+            namaRuangan: match ? match.NamaRuangan : name
+          };
+          expandedFloors.add(fl);
+          if (match) expandedRooms.add(`${fl}||${match.NoRuangan}||${match.NamaRuangan}`);
+          renderDashboard();
+          renderFloorPlan();
+        });
+      });
     }
 
     function renderDashboard() {
@@ -406,6 +592,11 @@
           const rmPct = rmRows.length ? Math.round((rmDone / rmRows.length) * 100) : 0;
           const fullRoomKey = `${fl}||${rk}`;
           const isRoomOpen = expandedRooms.has(fullRoomKey) || Boolean($('qSearch').value.trim());
+          const isActiveRoom =
+            activeRoomDetail &&
+            activeRoomDetail.floor === fl &&
+            String(activeRoomDetail.noRuangan) === String(noRuang) &&
+            activeRoomDetail.namaRuangan === namaRuang;
 
           const rowsHtml = !isRoomOpen ? '' : `
             <div class="table-wrap">
@@ -451,7 +642,7 @@
 
           return `
             <div class="room-card">
-              <div class="room-header" data-room-key="${esc(fullRoomKey)}">
+              <div class="room-header ${isActiveRoom ? 'active-room' : ''}" data-room-key="${esc(fullRoomKey)}">
                 <div>
                   <span class="room-title">${esc(namaRuang || 'Tanpa Nama')}</span>
                   <span class="room-code">${noRuang ? `(${esc(noRuang)})` : ''}</span>
@@ -485,6 +676,7 @@
 
     function renderAll() {
       renderSummary();
+      renderFloorPlan();
       renderDashboard();
     }
 
@@ -493,6 +685,7 @@
       if (!row) return;
       Object.assign(row, patch);
       renderSummary();
+      renderFloorPlan();
       showBanner(`Menyimpan perubahan ${id}...`, 'info');
       try {
         await postApi({
@@ -569,10 +762,21 @@
 
       document.querySelectorAll('.room-header').forEach(el => {
         el.addEventListener('click', () => {
-          const rk = el.dataset.roomKey;
-          if (expandedRooms.has(rk)) expandedRooms.delete(rk);
-          else expandedRooms.add(rk);
+          const fullRoomKey = el.dataset.roomKey;
+          const [fl, noRuang, namaRuang] = fullRoomKey.split('||');
+          if (expandedRooms.has(fullRoomKey)) {
+            expandedRooms.delete(fullRoomKey);
+            if (activeRoomDetail && activeRoomDetail.floor === fl && activeRoomDetail.noRuangan === noRuang) {
+              activeRoomDetail = null;
+            }
+          } else {
+            expandedFloors.add(fl);
+            expandedRooms.add(fullRoomKey);
+            activeRoomDetail = { floor: fl, noRuangan: noRuang, namaRuangan: namaRuang };
+            if (floorPlans[fl]) showFloorPlan = true;
+          }
           renderDashboard();
+          renderFloorPlan();
         });
       });
 
@@ -700,6 +904,20 @@
       if (file && activeUploadTargetId) handleUploadFile(activeUploadTargetId, file);
     });
 
+    $('btnTogglePlan').addEventListener('click', () => {
+      showFloorPlan = !showFloorPlan;
+      renderFloorPlan();
+    });
+    $('btnHidePlan').addEventListener('click', () => {
+      showFloorPlan = false;
+      renderFloorPlan();
+    });
+    $('planFloorSelect').addEventListener('change', (e) => {
+      $('fFloor').value = e.target.value;
+      activeRoomDetail = null;
+      renderAll();
+    });
+
     $('btnRefresh').addEventListener('click', loadData);
     $('btnGallery').addEventListener('click', openGallery);
     $('btnExport').addEventListener('click', exportExcel);
@@ -717,15 +935,25 @@
     $('btnCollapseAll').addEventListener('click', () => {
       expandedFloors.clear();
       expandedRooms.clear();
-      renderDashboard();
+      activeRoomDetail = null;
+      renderAll();
     });
 
     ['qSearch', 'fFloor', 'fRoom', 'fDiscipline', 'fStatus'].forEach(id => {
-      $(id).addEventListener('input', renderDashboard);
-      $(id).addEventListener('change', renderDashboard);
+      $(id).addEventListener('input', () => {
+        renderDashboard();
+        renderFloorPlan();
+      });
+      $(id).addEventListener('change', () => {
+        renderDashboard();
+        renderFloorPlan();
+      });
     });
 
-    loadData();
+    (async () => {
+      await loadFloorPlans();
+      await loadData();
+    })();
   </script>
 </body>
 </html>
