@@ -205,26 +205,7 @@
     function showBanner(msg, type = 'info') {
       const el = $('statusBanner');
       el.textContent = msg;
-      el.className = `status-banner show ${type}`;
-    }
-
-    function hideBanner() { $('statusBanner').className = 'status-banner'; }
-
-    function extractDriveId(url) {
-      const s = String(url || '').trim();
-      if (!s) return '';
-      const m1 = s.match(/\/d\/([a-zA-Z0-9_-]+)/);
-      if (m1) return m1[1];
-      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      if (m2) return m2[1];
-      return '';
-    }
-
-    function toDisplayPhotoUrl(url) {
-      const s = String(url || '').trim();
-      if (!s) return '';
-      const id = extractDriveId(s);
-      return id ? `https://lh3.googleusercontent.com/d/${id}` : s;
+      el.className = `status-banner show ${type}`; }  function hideBanner() { $('statusBanner').className = 'status-banner'; }  function extractDriveId(url) { const s = String(url \vert{}\vert{} '').trim(); if (!s) return ''; const m1 = s.match(/\/d\/([a-zA-Z0-9_-]+)/); if (m1) return m1[1]; const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/); if (m2) return m2[1]; return ''; }  function toDisplayPhotoUrl(url) { const s = String(url \vert{}\vert{} '').trim(); if (!s) return ''; const id = extractDriveId(s); return id ? `https://lh3.googleusercontent.com/d/${id}` : s;
     }
 
     function normalizeRow(raw) {
@@ -253,8 +234,7 @@
       });
       const text = await res.text();
       let data;
-      try { data = JSON.parse(text); } catch { throw new Error(`Respons bukan JSON: ${text.slice(0, 180)}`); }
-      if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
+      try { data = JSON.parse(text); } catch { throw new Error(`Respons bukan JSON: ${text.slice(0, 180)}`); } if (!res.ok \vert{}\vert{} data.ok === false) throw new Error(data.error \vert{}\vert{} `HTTP ${res.status}`);
       return data;
     }
 
@@ -264,15 +244,7 @@
         const res = await fetch(`${API_URL}?t=${Date.now()}`, { redirect: 'follow' });
         const text = await res.text();
         let data;
-        try { data = JSON.parse(text); } catch { throw new Error(`Respons GET bukan JSON: ${text.slice(0, 180)}`); }
-        if (!data.ok) throw new Error(data.error || 'Gagal memuat data');
-
-        rows = (data.rows || []).map(normalizeRow).filter(r => r.ID);
-        populateFilters();
-
-        if (expandedFloors.size === 0 && rows.length > 0) {
-          expandedFloors.add(rows[0].Lantai);
-          expandedRooms.add(`${rows[0].Lantai}||${rows[0].NoRuangan}||${rows[0].NamaRuangan}`);
+        try { data = JSON.parse(text); } catch { throw new Error(`Respons GET bukan JSON: ${text.slice(0, 180)}`); } if (!data.ok) throw new Error(data.error \vert{}\vert{} 'Gagal memuat data');  rows = (data.rows \vert{}\vert{} []).map(normalizeRow).filter(r => r.ID); populateFilters();  if (expandedFloors.size === 0 && rows.length > 0) { expandedFloors.add(rows[0].Lantai); expandedRooms.add(`${rows[0].Lantai}||${rows[0].NoRuangan}\vert{}\vert{}${rows[0].NamaRuangan}`);
         }
 
         renderAll();
@@ -297,27 +269,7 @@
       $('fRoom').innerHTML = '<option value="">Semua Ruangan</option>' +
         rooms.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
       $('fDiscipline').innerHTML = '<option value="">Semua Disiplin</option>' +
-        disciplines.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-
-      $('fFloor').value = curFloor;
-      $('fRoom').value = curRoom;
-      $('fDiscipline').value = curDisc;
-    }
-
-    function getFilteredRows() {
-      const q = $('qSearch').value.trim().toLowerCase();
-      const fl = $('fFloor').value;
-      const rm = $('fRoom').value;
-      const ds = $('fDiscipline').value;
-      const st = $('fStatus').value;
-
-      return rows.filter(r => {
-        if (fl && r.Lantai !== fl) return false;
-        if (rm && r.NamaRuangan !== rm) return false;
-        if (ds && r.Disiplin !== ds) return false;
-        if (st && r.Status !== st) return false;
-        if (q) {
-          const hay = `${r.ID} ${r.Lantai} ${r.NoRuangan} ${r.NamaRuangan} ${r.Disiplin} ${r.ItemPekerjaan} ${r.Catatan}`.toLowerCase();
+        disciplines.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');  $('fFloor').value = curFloor; $('fRoom').value = curRoom; $('fDiscipline').value = curDisc; }  function getFilteredRows() { const q = $('qSearch').value.trim().toLowerCase(); const fl = $('fFloor').value; const rm = $('fRoom').value; const ds = $('fDiscipline').value; const st = $('fStatus').value;  return rows.filter(r => { if (fl && r.Lantai !== fl) return false; if (rm && r.NamaRuangan !== rm) return false; if (ds && r.Disiplin !== ds) return false; if (st && r.Status !== st) return false; if (q) { const hay = `${r.ID} ${r.Lantai}${r.NoRuangan} ${r.NamaRuangan}${r.Disiplin} ${r.ItemPekerjaan}${r.Catatan}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -330,11 +282,11 @@
         const list = rows.filter(r => r.Lantai === fl);
         const done = list.filter(r => r.Status === 'Selesai').length;
         const pct = list.length ? Math.round((done / list.length) * 100) : 0;
-        const roomCount = new Set(list.map(r => `${r.NoRuangan}||${r.NamaRuangan}`)).size;
+        const roomCount = new Set(list.map(r => `${r.NoRuangan}\vert{}\vert{}${r.NamaRuangan}`)).size;
         return `
           <div class="summary-card" data-floor="${esc(fl)}">
             <div class="row"><span>${esc(fl)}</span><span class="pct-pill">${pct}%</span></div>
-            <div class="sub">${roomCount} ruangan • ${done} / ${list.length} selesai</div>
+            <div class="sub">${roomCount} ruangan • ${done} /${list.length} selesai</div>
             <div class="bar"><i style="width:${pct}%"></i></div>
           </div>
         `;
@@ -377,13 +329,13 @@
         const flPct = flRows.length ? Math.round((flDone / flRows.length) * 100) : 0;
         const isFloorOpen = expandedFloors.has(fl) || Boolean($('qSearch').value.trim());
 
-        const roomKeys = [...new Set(flRows.map(r => `${r.NoRuangan}||${r.NamaRuangan}`))];
+        const roomKeys = [...new Set(flRows.map(r => `${r.NoRuangan}\vert{}\vert{}${r.NamaRuangan}`))];
         const roomsHtml = !isFloorOpen ? '' : roomKeys.map(rk => {
           const [noRuang, namaRuang] = rk.split('||');
-          const rmRows = flRows.filter(r => `${r.NoRuangan}||${r.NamaRuangan}` === rk);
+          const rmRows = flRows.filter(r => `${r.NoRuangan}\vert{}\vert{}${r.NamaRuangan}` === rk);
           const rmDone = rmRows.filter(r => r.Status === 'Selesai').length;
           const rmPct = rmRows.length ? Math.round((rmDone / rmRows.length) * 100) : 0;
-          const fullRoomKey = `${fl}||${rk}`;
+          const fullRoomKey = `${fl}\vert{}\vert{}${rk}`;
           const isRoomOpen = expandedRooms.has(fullRoomKey) || Boolean($('qSearch').value.trim());
 
           const rowsHtml = !isRoomOpen ? '' : `
@@ -430,247 +382,4 @@
 
           return `
             <div class="room-card">
-              <div class="room-header">
-                <div><span class="room-title">${esc(namaRuang)}</span> <span class="room-code">No. ${esc(noRuang)}</span></div>
-                <div class="room-meta">
-                  <span>${rmDone} / ${rmRows.length} selesai</span>
-                  <span class="pct-pill">${rmPct}%</span>
-                  <button data-toggle-room="${esc(fullRoomKey)}">${isRoomOpen ? 'Kecilkan' : 'Buka'}</button>
-                </div>
-              </div>
-              ${rowsHtml}
-            </div>
-          `;
-        }).join('');
-
-        return `
-          <div class="floor-card">
-            <div class="floor-header">
-              <div><strong>${esc(fl)}</strong> <span style="opacity:.85;margin-left:8px;font-size:.88rem">${roomKeys.length} ruangan • ${flDone} / ${flRows.length} selesai (${flPct}%)</span></div>
-              <button class="ghost" data-toggle-floor="${esc(fl)}">${isFloorOpen ? 'Ringkas Lantai' : 'Buka Lantai'}</button>
-            </div>
-            ${roomsHtml}
-          </div>
-        `;
-      }).join('');
-
-      bindEvents();
-    }
-
-    function bindEvents() {
-      document.querySelectorAll('[data-toggle-floor]').forEach(btn => {
-        btn.onclick = () => {
-          const fl = btn.dataset.toggleFloor;
-          if (expandedFloors.has(fl)) expandedFloors.delete(fl); else expandedFloors.add(fl);
-          renderDashboard();
-        };
-      });
-
-      document.querySelectorAll('[data-toggle-room]').forEach(btn => {
-        btn.onclick = () => {
-          const rk = btn.dataset.toggleRoom;
-          if (expandedRooms.has(rk)) expandedRooms.delete(rk); else expandedRooms.add(rk);
-          renderDashboard();
-        };
-      });
-
-      document.querySelectorAll('.chk-done').forEach(chk => {
-        chk.onchange = async () => {
-          const row = rows.find(r => r.ID === chk.dataset.id);
-          if (!row) return;
-          row.Status = chk.checked ? 'Selesai' : 'Belum Selesai';
-          if (chk.checked && !row.TanggalSelesai) row.TanggalSelesai = new Date().toISOString().slice(0, 10);
-          renderSummary();
-          renderDashboard();
-          await saveRow(row);
-        };
-      });
-
-      document.querySelectorAll('[data-cycle-id]').forEach(el => {
-        el.onclick = async () => {
-          const row = rows.find(r => r.ID === el.dataset.cycleId);
-          if (!row) return;
-          row.Status = nextStatus(row.Status);
-          if (row.Status === 'Selesai' && !row.TanggalSelesai) row.TanggalSelesai = new Date().toISOString().slice(0, 10);
-          renderSummary();
-          renderDashboard();
-          await saveRow(row);
-        };
-      });
-
-      document.querySelectorAll('.inp-date').forEach(inp => {
-        inp.onchange = async () => {
-          const row = rows.find(r => r.ID === inp.dataset.id);
-          if (!row) return;
-          row.TanggalSelesai = inp.value;
-          await saveRow(row);
-        };
-      });
-
-      document.querySelectorAll('.inp-note').forEach(inp => {
-        inp.onchange = async () => {
-          const row = rows.find(r => r.ID === inp.dataset.id);
-          if (!row) return;
-          row.Catatan = inp.value;
-          await saveRow(row);
-        };
-      });
-
-      document.querySelectorAll('[data-upload-id]').forEach(btn => {
-        btn.onclick = () => {
-          activeUploadTargetId = btn.dataset.uploadId;
-          $('photoFileInput').value = '';
-          $('photoFileInput').click();
-        };
-      });
-
-      document.querySelectorAll('[data-cancel-id]').forEach(btn => {
-        btn.onclick = () => uploadControllers.get(btn.dataset.cancelId)?.abort();
-      });
-
-      document.querySelectorAll('[data-del-id]').forEach(btn => {
-        btn.onclick = async () => {
-          const id = btn.dataset.delId;
-          const row = rows.find(r => r.ID === id);
-          if (!row) return;
-          try {
-            showBanner(`Menghapus foto ${id}...`, 'info');
-            await postApi({ action: 'delete_photo', ID: id });
-            row.DOKUMENTASI = '';
-            renderDashboard();
-            showBanner(`Foto ${id} dihapus.`, 'ok');
-          } catch (err) {
-            showBanner(`Gagal hapus foto: ${err.message}`, 'err');
-          }
-        };
-      });
-
-      document.querySelectorAll('[data-preview-id]').forEach(img => {
-        img.onclick = () => {
-          const row = rows.find(r => r.ID === img.dataset.previewId);
-          if (!row || !row.DOKUMENTASI) return;
-          $('previewTitle').textContent = `${row.ID} — ${row.ItemPekerjaan}`;
-          $('previewImg').src = toDisplayPhotoUrl(row.DOKUMENTASI);
-          $('previewDriveLink').href = row.DOKUMENTASI;
-          $('previewModal').classList.add('open');
-        };
-      });
-    }
-
-    async function saveRow(row) {
-      try {
-        await postApi({ ID: row.ID, Status: row.Status, 'Tanggal Selesai': row.TanggalSelesai, Catatan: row.Catatan });
-      } catch (err) {
-        showBanner(`Gagal menyimpan ${row.ID}: ${err.message}`, 'err');
-      }
-    }
-
-    async function compressImage(file, maxWidth = 1280, quality = 0.78) {
-      const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, maxWidth / bitmap.width);
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(bitmap.width * scale);
-      canvas.height = Math.round(bitmap.height * scale);
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/jpeg', quality).split(',')[1];
-    }
-
-    $('photoFileInput').addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
-      const id = activeUploadTargetId;
-      if (!file || !id) return;
-
-      const row = rows.find(r => r.ID === id);
-      if (!row) return;
-
-      const controller = new AbortController();
-      uploadControllers.set(id, controller);
-      renderDashboard();
-
-      try {
-        showBanner(`Mengompres & mengunggah foto ${id}...`, 'info');
-        const base64 = await compressImage(file);
-        const resp = await postApi({
-          action: 'upload_photo',
-          ID: id,
-          fileName: `${id}_${Date.now()}.jpg`,
-          mimeType: 'image/jpeg',
-          base64
-        }, controller.signal);
-
-        row.DOKUMENTASI = resp.fotoUrl || row.DOKUMENTASI;
-        showBanner(`Foto ${id} tersimpan (Baris ${resp.rowNum ?? '-'}, Kolom ${resp.fotoCol ?? '-'}).`, 'ok');
-      } catch (err) {
-        showBanner(err.name === 'AbortError' ? `Upload foto ${id} dibatalkan.` : `Gagal upload foto ${id}: ${err.message}`, err.name === 'AbortError' ? 'info' : 'err');
-      } finally {
-        uploadControllers.delete(id);
-        renderDashboard();
-      }
-    });
-
-    async function exportExcel() {
-      const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet('Matrix Monitoring');
-      const filtered = getFilteredRows();
-
-      ws.addRow(['ID', 'Lantai', 'No. Ruangan', 'Nama Ruangan', 'Disiplin', 'Item Pekerjaan', 'Status', 'Tanggal Selesai', 'Catatan', 'DOKUMENTASI', 'Cek']);
-      filtered.forEach(r => {
-        const row = ws.addRow([r.ID, r.Lantai, r.NoRuangan, r.NamaRuangan, r.Disiplin, r.ItemPekerjaan, r.Status, r.TanggalSelesai, r.Catatan, r.DOKUMENTASI, r.Status === 'Selesai' ? '√' : '']);
-        if (r.Status === 'Selesai') row.getCell(7).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
-      });
-
-      const buf = await wb.xlsx.writeBuffer();
-      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Monitoring_${new Date().toISOString().slice(0, 10)}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    }
-
-    function openGallery() {
-      const saved = rows.filter(r => r.DOKUMENTASI);
-      $('galleryGrid').innerHTML = saved.length
-        ? saved.map(r => `<div class="gallery-item"><img src="${esc(toDisplayPhotoUrl(r.DOKUMENTASI))}" alt="${esc(r.ID)}" data-preview-id="${esc(r.ID)}" /><div style="margin-top:6px;font-weight:700">${esc(r.ID)}</div><div>${esc(r.NamaRuangan)} — ${esc(r.ItemPekerjaan)}</div></div>`).join('')
-        : '<p>Belum ada foto tersimpan.</p>';
-
-      $('galleryGrid').querySelectorAll('[data-preview-id]').forEach(img => {
-        img.onclick = () => {
-          const row = rows.find(r => r.ID === img.dataset.previewId);
-          if (!row) return;
-          $('previewTitle').textContent = `${row.ID} — ${row.ItemPekerjaan}`;
-          $('previewImg').src = toDisplayPhotoUrl(row.DOKUMENTASI);
-          $('previewDriveLink').href = row.DOKUMENTASI;
-          $('previewModal').classList.add('open');
-        };
-      });
-      $('galleryModal').classList.add('open');
-    }
-
-    function esc(s) {
-      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    }
-
-    function renderAll() { renderSummary(); renderDashboard(); }
-
-    ['qSearch', 'fFloor', 'fRoom', 'fDiscipline', 'fStatus'].forEach(id => {
-      $(id).addEventListener('input', renderDashboard);
-      $(id).addEventListener('change', renderDashboard);
-    });
-
-    $('btnRefresh').onclick = loadData;
-    $('btnExport').onclick = exportExcel;
-    $('btnGallery').onclick = openGallery;
-    $('btnClosePreview').onclick = () => $('previewModal').classList.remove('open');
-    $('btnCloseGallery').onclick = () => $('galleryModal').classList.remove('open');
-
-    $('btnExpandAll').onclick = () => {
-      rows.forEach(r => { expandedFloors.add(r.Lantai); expandedRooms.add(`${r.Lantai}||${r.NoRuangan}||${r.NamaRuangan}`); });
-      renderDashboard();
-    };
-    $('btnCollapseAll').onclick = () => { expandedFloors.clear(); expandedRooms.clear(); renderDashboard(); };
-
-    loadData();
-  </script>
-</body>
-</html>
+              <div class
