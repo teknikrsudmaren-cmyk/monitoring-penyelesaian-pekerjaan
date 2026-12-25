@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
   <title>Project Monitoring Dashboard</title>
   <style>
     :root {
@@ -236,7 +237,18 @@
       border-radius: 5px;
       cursor: pointer;
     }
+    .notice {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+      display: none;
+    }
   </style>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -252,6 +264,8 @@
   </header>
 
   <main class="container">
+    <div id="notice" class="notice"></div>
+
     <section class="floor-cards" id="floorCards"></section>
 
     <section class="denah-panel" id="denahPanel">
@@ -269,257 +283,4 @@
       </div>
       <div class="denah-stage" id="denahStage">
         <img id="denahImg" src="assets/denah-lt1.webp" alt="Denah Lantai" />
-        <div id="posMarker" class="pos-marker" style="display:none;"></div>
-        <div id="posLabel" class="pos-label" style="display:none;"></div>
-      </div>
-    </section>
-
-    <section class="filters">
-      <input id="searchInput" type="search" placeholder="Cari ruangan, lantai, disiplin, item, atau catatan" />
-      <select id="filterFloor">
-        <option value="ALL">Semua Lantai</option>
-        <option value="LANTAI 1">LANTAI 1</option>
-        <option value="LANTAI 2">LANTAI 2</option>
-        <option value="LANTAI 3">LANTAI 3</option>
-      </select>
-      <select id="filterRoom">
-        <option value="ALL">Semua Ruangan</option>
-      </select>
-      <select id="filterDisiplin">
-        <option value="ALL">Semua Disiplin</option>
-        <option value="ARSITEKTUR">ARSITEKTUR</option>
-        <option value="MEP">MEP</option>
-      </select>
-      <select id="filterStatus">
-        <option value="ALL">Semua Status</option>
-        <option value="Selesai">Selesai</option>
-        <option value="Belum">Belum</option>
-      </select>
-    </section>
-
-    <section id="sections"></section>
-  </main>
-
-  <input type="file" id="fotoInput" accept="image/*" style="display:none;" />
-
-  <script>
-    const API_URL = ""; // Opsional: isi URL Google Apps Script Web App /exec
-    const FLOORS = ["LANTAI 1", "LANTAI 2", "LANTAI 3"];
-    const FLOOR_IMAGES = {
-      "LANTAI 1": "assets/denah-lt1.webp",
-      "LANTAI 2": "assets/denah-lt2.webp",
-      "LANTAI 3": "assets/denah-lt3.webp"
-    };
-
-    let roomCoords = {};
-    let items = [];
-    let selectedFloor = "LANTAI 1";
-    let activeRoomKey = null;
-    let expandedRooms = new Set();
-    let pendingFotoItemId = null;
-
-    const norm = (v) => String(v || "").trim().toUpperCase().replace(/^#/, "");
-    const makeKey = (floor, code, name) => `${String(floor || "").trim().toUpperCase()}::${norm(code) || String(name || "").trim().toUpperCase()}`;
-
-    async function loadFloorPlans() {
-      roomCoords = {};
-      try {
-        const res = await fetch("./floor-plans.json?t=" + Date.now(), { cache: "no-store" });
-        if (!res.ok) return;
-        const json = await res.json();
-        for (const floor of FLOORS) {
-          const plan = json[floor];
-          if (plan?.image) FLOOR_IMAGES[floor] = plan.image;
-          for (const r of (plan?.rooms || [])) {
-            const key = makeKey(floor, r.noRuangan, r.nama);
-            const cx = Number(r.x ?? 50) + Number(r.w ?? 0) / 2;
-            const cy = Number(r.y ?? 50) + Number(r.h ?? 0) / 2;
-            roomCoords[key] = { x: cx, y: cy, floor, nama: r.nama, noRuangan: r.noRuangan };
-          }
-        }
-      } catch (_) {}
-    }
-
-    async function loadItems() {
-      if (API_URL) {
-        const res = await fetch(API_URL + (API_URL.includes("?") ? "&" : "?") + "t=" + Date.now());
-        const json = await res.json();
-        const rows = Array.isArray(json) ? json : (json.data || json.records || []);
-        items = rows.map((r, idx) => ({
-          id: r.ID || r.id || `CHK-${idx + 1}`,
-          floor: String(r.Lantai || r.lantai || "LANTAI 1").trim().toUpperCase(),
-          noRuangan: String(r["No. Ruangan"] || r.noRuangan || "#001").trim(),
-          namaRuangan: String(r["Nama Ruangan"] || r.namaRuangan || "RUANGAN").trim(),
-          disiplin: String(r.Disiplin || r.disiplin || "ARSITEKTUR").trim().toUpperCase(),
-          item: String(r["Item Pekerjaan"] || r.item || "").trim(),
-          done: String(r.Status || r.status || "").trim().toLowerCase() === "selesai",
-          catatan: String(r.Catatan || r.catatan || "").trim(),
-          foto: ""
-        }));
-      } else {
-        items = [
-          { id: "CHK-0001", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. DINDING", done: true, catatan: "", foto: "" },
-          { id: "CHK-0002", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. LANTAI", done: true, catatan: "", foto: "" },
-          { id: "CHK-0003", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "PLAFON", done: true, catatan: "", foto: "" },
-          { id: "CHK-0004", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "SANITAIR", done: true, catatan: "", foto: "" },
-          { id: "CHK-0005", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "PINTU", done: false, catatan: "", foto: "" },
-          { id: "CHK-0006", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "ACCESSORIES PINTU", done: false, catatan: "", foto: "" },
-          { id: "CHK-0007", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "LAMPU", done: false, catatan: "", foto: "" }
-        ];
-      }
-      if (items[0]) {
-        const firstKey = makeKey(items[0].floor, items[0].noRuangan, items[0].namaRuangan);
-        expandedRooms.add(firstKey);
-      }
-    }
-
-    function showRoomOnDenah(key, scroll = true) {
-      const coord = roomCoords[key];
-      const roomItem = items.find((it) => makeKey(it.floor, it.noRuangan, it.namaRuangan) === key);
-      const floor = coord?.floor || roomItem?.floor || selectedFloor;
-      selectedFloor = floor;
-      activeRoomKey = key;
-
-      const panel = document.getElementById("denahPanel");
-      panel.classList.add("open");
-
-      const img = document.getElementById("denahImg");
-      img.src = FLOOR_IMAGES[floor] || FLOOR_IMAGES["LANTAI 1"];
-      document.getElementById("denahTitle").textContent = `Denah ${floor}`;
-
-      const marker = document.getElementById("posMarker");
-      const label = document.getElementById("posLabel");
-      const nama = roomItem?.namaRuangan || coord?.nama || "";
-      const kode = roomItem?.noRuangan || coord?.noRuangan || "";
-
-      if (coord) {
-        marker.style.display = "block";
-        marker.style.left = `${coord.x}%`;
-        marker.style.top = `${coord.y}%`;
-        label.style.display = "block";
-        label.style.left = `${coord.x}%`;
-        label.style.top = `${coord.y}%`;
-        label.textContent = `${nama} (${kode})`;
-        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — posisi ${coord.x.toFixed(0)}%, ${coord.y.toFixed(0)}%`;
-        if (scroll) marker.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
-      } else {
-        marker.style.display = "none";
-        label.style.display = "none";
-        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — koordinat belum ada di floor-plans.json`;
-      }
-      render();
-    }
-
-    function renderFloorCards() {
-      const wrap = document.getElementById("floorCards");
-      wrap.innerHTML = "";
-      for (const floor of FLOORS) {
-        const fItems = items.filter((i) => i.floor === floor);
-        const roomSet = new Set(fItems.map((i) => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
-        const doneCount = fItems.filter((i) => i.done).length;
-        const pct = fItems.length ? Math.round((doneCount / fItems.length) * 100) : 0;
-
-        const card = document.createElement("div");
-        card.className = `floor-card ${selectedFloor === floor ? "active" : ""}`;
-        card.innerHTML = `
-          <div class="floor-head">
-            <strong>${floor}</strong>
-            <span class="pct-pill">${pct}%</span>
-          </div>
-          <div class="room-meta">${roomSet.size} ruangan • ${doneCount} / ${fItems.length} selesai</div>
-          <div class="bar"><i style="width:${pct}%"></i></div>
-        `;
-        card.addEventListener("click", () => {
-          selectedFloor = floor;
-          document.getElementById("filterFloor").value = floor;
-          document.getElementById("denahPanel").classList.add("open");
-          document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
-          document.getElementById("denahTitle").textContent = `Denah ${floor}`;
-          render();
-        });
-        wrap.appendChild(card);
-      }
-    }
-
-    function renderRoomFilterOptions() {
-      const sel = document.getElementById("filterRoom");
-      const current = sel.value;
-      const seen = new Map();
-      for (const it of items) {
-        const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
-        if (!seen.has(k)) seen.set(k, `${it.namaRuangan} (${it.noRuangan})`);
-      }
-      sel.innerHTML = `<option value="ALL">Semua Ruangan</option>` +
-        Array.from(seen.entries()).map(([k, lbl]) => `<option value="${k}">${lbl}</option>`).join("");
-      sel.value = seen.has(current) ? current : "ALL";
-    }
-
-    function render() {
-      renderFloorCards();
-      renderRoomFilterOptions();
-
-      const q = document.getElementById("searchInput").value.trim().toLowerCase();
-      const fFloor = document.getElementById("filterFloor").value;
-      const fRoom = document.getElementById("filterRoom").value;
-      const fDisp = document.getElementById("filterDisiplin").value;
-      const fStat = document.getElementById("filterStatus").value;
-
-      const wrap = document.getElementById("sections");
-      wrap.innerHTML = "";
-
-      for (const floor of FLOORS) {
-        if (fFloor !== "ALL" && fFloor !== floor) continue;
-
-        const floorItems = items.filter((it) => {
-          if (it.floor !== floor) return false;
-          const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
-          if (fRoom !== "ALL" && k !== fRoom) return false;
-          if (fDisp !== "ALL" && it.disiplin !== fDisp) return false;
-          if (fStat === "Selesai" && !it.done) return false;
-          if (fStat === "Belum" && it.done) return false;
-          if (q) {
-            const hay = `${it.floor} ${it.noRuangan} ${it.namaRuangan} ${it.disiplin} ${it.item} ${it.catatan}`.toLowerCase();
-            return hay.includes(q);
-          }
-          return true;
-        });
-
-        const roomMap = new Map();
-        for (const it of floorItems) {
-          const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
-          if (!roomMap.has(k)) roomMap.set(k, { key: k, code: it.noRuangan, name: it.namaRuangan, rows: [] });
-          roomMap.get(k).rows.push(it);
-        }
-
-        const fDone = floorItems.filter((i) => i.done).length;
-        const fPct = floorItems.length ? Math.round((fDone / floorItems.length) * 100) : 0;
-
-        const sec = document.createElement("section");
-        sec.className = "floor-section";
-        sec.innerHTML = `
-          <div class="floor-banner">
-            <div>
-              <strong>${floor}</strong>
-              <div class="room-meta" style="color:#cbd5e1;">${roomMap.size} ruangan • ${fDone} / ${floorItems.length} selesai (${fPct}%)</div>
-            </div>
-            <div class="floor-actions">
-              <button type="button" class="btn light floor-expand">Buka Semua Ruang</button>
-              <button type="button" class="btn light floor-collapse">Kecilkan Semua Ruang</button>
-              <button type="button" class="btn light floor-denah">Denah Lantai</button>
-            </div>
-          </div>
-        `;
-
-        sec.querySelector(".floor-expand").addEventListener("click", () => {
-          roomMap.forEach((_, k) => expandedRooms.add(k));
-          render();
-        });
-        sec.querySelector(".floor-collapse").addEventListener("click", () => {
-          roomMap.forEach((_, k) => expandedRooms.delete(k));
-          render();
-        });
-        sec.querySelector(".floor-denah").addEventListener("click", () => {
-          selectedFloor = floor;
-          document.getElementById("denahPanel").classList.add("open");
-          document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
-          document.getElementById("den
+        <div id="posMarker" class="pos-
