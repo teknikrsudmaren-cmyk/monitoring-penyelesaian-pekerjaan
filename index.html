@@ -100,9 +100,9 @@
     .status-banner.err { background: var(--red-bg); color: #991b1b; }
 
     .floor-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
-    .floor-header { background: var(--navy); color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .floor-header { background: var(--navy); color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
     .room-card { border-top: 1px solid var(--line); }
-    .room-header { padding: 10px 16px; background: #f8fafc; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+    .room-header { padding: 10px 16px; background: #f8fafc; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
     .room-title { font-weight: 700; }
     .room-code { color: var(--muted); font-size: 0.85rem; }
     .room-meta { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
@@ -202,10 +202,40 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function esc(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function showBanner(msg, type = 'info') {
       const el = $('statusBanner');
       el.textContent = msg;
-      el.className = `status-banner show ${type}`; }  function hideBanner() { $('statusBanner').className = 'status-banner'; }  function extractDriveId(url) { const s = String(url \vert{}\vert{} '').trim(); if (!s) return ''; const m1 = s.match(/\/d\/([a-zA-Z0-9_-]+)/); if (m1) return m1[1]; const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/); if (m2) return m2[1]; return ''; }  function toDisplayPhotoUrl(url) { const s = String(url \vert{}\vert{} '').trim(); if (!s) return ''; const id = extractDriveId(s); return id ? `https://lh3.googleusercontent.com/d/${id}` : s;
+      el.className = `status-banner show ${type}`;
+    }
+
+    function hideBanner() {
+      $('statusBanner').className = 'status-banner';
+    }
+
+    function extractDriveId(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      const m1 = s.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (m1) return m1[1];
+      const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m2) return m2[1];
+      return '';
+    }
+
+    function toDisplayPhotoUrl(url) {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      const id = extractDriveId(s);
+      return id ? `https://lh3.googleusercontent.com/d/${id}` : s;
     }
 
     function normalizeRow(raw) {
@@ -234,7 +264,14 @@
       });
       const text = await res.text();
       let data;
-      try { data = JSON.parse(text); } catch { throw new Error(`Respons bukan JSON: ${text.slice(0, 180)}`); } if (!res.ok \vert{}\vert{} data.ok === false) throw new Error(data.error \vert{}\vert{} `HTTP ${res.status}`);
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`Respons bukan JSON: ${text.slice(0, 180)}`);
+      }
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
       return data;
     }
 
@@ -244,7 +281,19 @@
         const res = await fetch(`${API_URL}?t=${Date.now()}`, { redirect: 'follow' });
         const text = await res.text();
         let data;
-        try { data = JSON.parse(text); } catch { throw new Error(`Respons GET bukan JSON: ${text.slice(0, 180)}`); } if (!data.ok) throw new Error(data.error \vert{}\vert{} 'Gagal memuat data');  rows = (data.rows \vert{}\vert{} []).map(normalizeRow).filter(r => r.ID); populateFilters();  if (expandedFloors.size === 0 && rows.length > 0) { expandedFloors.add(rows[0].Lantai); expandedRooms.add(`${rows[0].Lantai}||${rows[0].NoRuangan}\vert{}\vert{}${rows[0].NamaRuangan}`);
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error(`Respons GET bukan JSON: ${text.slice(0, 180)}`);
+        }
+        if (!data.ok) throw new Error(data.error || 'Gagal memuat data');
+
+        rows = (data.rows || []).map(normalizeRow).filter(r => r.ID);
+        populateFilters();
+
+        if (expandedFloors.size === 0 && rows.length > 0) {
+          expandedFloors.add(rows[0].Lantai);
+          expandedRooms.add(`${rows[0].Lantai}||${rows[0].NoRuangan}||${rows[0].NamaRuangan}`);
         }
 
         renderAll();
@@ -269,7 +318,27 @@
       $('fRoom').innerHTML = '<option value="">Semua Ruangan</option>' +
         rooms.map(r => `<option value="${esc(r)}">${esc(r)}</option>`).join('');
       $('fDiscipline').innerHTML = '<option value="">Semua Disiplin</option>' +
-        disciplines.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');  $('fFloor').value = curFloor; $('fRoom').value = curRoom; $('fDiscipline').value = curDisc; }  function getFilteredRows() { const q = $('qSearch').value.trim().toLowerCase(); const fl = $('fFloor').value; const rm = $('fRoom').value; const ds = $('fDiscipline').value; const st = $('fStatus').value;  return rows.filter(r => { if (fl && r.Lantai !== fl) return false; if (rm && r.NamaRuangan !== rm) return false; if (ds && r.Disiplin !== ds) return false; if (st && r.Status !== st) return false; if (q) { const hay = `${r.ID} ${r.Lantai}${r.NoRuangan} ${r.NamaRuangan}${r.Disiplin} ${r.ItemPekerjaan}${r.Catatan}`.toLowerCase();
+        disciplines.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+
+      $('fFloor').value = curFloor;
+      $('fRoom').value = curRoom;
+      $('fDiscipline').value = curDisc;
+    }
+
+    function getFilteredRows() {
+      const q = $('qSearch').value.trim().toLowerCase();
+      const fl = $('fFloor').value;
+      const rm = $('fRoom').value;
+      const ds = $('fDiscipline').value;
+      const st = $('fStatus').value;
+
+      return rows.filter(r => {
+        if (fl && r.Lantai !== fl) return false;
+        if (rm && r.NamaRuangan !== rm) return false;
+        if (ds && r.Disiplin !== ds) return false;
+        if (st && r.Status !== st) return false;
+        if (q) {
+          const hay = `${r.ID} ${r.Lantai} ${r.NoRuangan} ${r.NamaRuangan} ${r.Disiplin} ${r.ItemPekerjaan} ${r.Catatan}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -282,11 +351,11 @@
         const list = rows.filter(r => r.Lantai === fl);
         const done = list.filter(r => r.Status === 'Selesai').length;
         const pct = list.length ? Math.round((done / list.length) * 100) : 0;
-        const roomCount = new Set(list.map(r => `${r.NoRuangan}\vert{}\vert{}${r.NamaRuangan}`)).size;
+        const roomCount = new Set(list.map(r => `${r.NoRuangan}||${r.NamaRuangan}`)).size;
         return `
           <div class="summary-card" data-floor="${esc(fl)}">
             <div class="row"><span>${esc(fl)}</span><span class="pct-pill">${pct}%</span></div>
-            <div class="sub">${roomCount} ruangan • ${done} /${list.length} selesai</div>
+            <div class="sub">${roomCount} ruangan • ${done} / ${list.length} selesai</div>
             <div class="bar"><i style="width:${pct}%"></i></div>
           </div>
         `;
@@ -329,13 +398,13 @@
         const flPct = flRows.length ? Math.round((flDone / flRows.length) * 100) : 0;
         const isFloorOpen = expandedFloors.has(fl) || Boolean($('qSearch').value.trim());
 
-        const roomKeys = [...new Set(flRows.map(r => `${r.NoRuangan}\vert{}\vert{}${r.NamaRuangan}`))];
+        const roomKeys = [...new Set(flRows.map(r => `${r.NoRuangan}||${r.NamaRuangan}`))];
         const roomsHtml = !isFloorOpen ? '' : roomKeys.map(rk => {
           const [noRuang, namaRuang] = rk.split('||');
-          const rmRows = flRows.filter(r => `${r.NoRuangan}\vert{}\vert{}${r.NamaRuangan}` === rk);
+          const rmRows = flRows.filter(r => `${r.NoRuangan}||${r.NamaRuangan}` === rk);
           const rmDone = rmRows.filter(r => r.Status === 'Selesai').length;
           const rmPct = rmRows.length ? Math.round((rmDone / rmRows.length) * 100) : 0;
-          const fullRoomKey = `${fl}\vert{}\vert{}${rk}`;
+          const fullRoomKey = `${fl}||${rk}`;
           const isRoomOpen = expandedRooms.has(fullRoomKey) || Boolean($('qSearch').value.trim());
 
           const rowsHtml = !isRoomOpen ? '' : `
@@ -382,4 +451,281 @@
 
           return `
             <div class="room-card">
-              <div class
+              <div class="room-header" data-room-key="${esc(fullRoomKey)}">
+                <div>
+                  <span class="room-title">${esc(namaRuang || 'Tanpa Nama')}</span>
+                  <span class="room-code">${noRuang ? `(${esc(noRuang)})` : ''}</span>
+                </div>
+                <div class="room-meta">
+                  <span>${rmDone}/${rmRows.length} selesai</span>
+                  <span class="pct-pill">${rmPct}%</span>
+                </div>
+              </div>
+              ${rowsHtml}
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="floor-card">
+            <div class="floor-header" data-floor-key="${esc(fl)}">
+              <strong>${esc(fl)}</strong>
+              <div class="room-meta">
+                <span>${flDone}/${flRows.length} selesai</span>
+                <span class="pct-pill">${flPct}%</span>
+              </div>
+            </div>
+            ${roomsHtml}
+          </div>
+        `;
+      }).join('');
+
+      bindDashboardEvents();
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderDashboard();
+    }
+
+    async function saveRowUpdate(id, patch) {
+      const row = rows.find(r => r.ID === id);
+      if (!row) return;
+      Object.assign(row, patch);
+      renderSummary();
+      showBanner(`Menyimpan perubahan ${id}...`, 'info');
+      try {
+        await postApi({
+          action: 'update_row',
+          ID: id,
+          Status: row.Status,
+          'Tanggal Selesai': row.TanggalSelesai,
+          Catatan: row.Catatan,
+          DOKUMENTASI: row.DOKUMENTASI
+        });
+        showBanner(`Tersimpan (${id}).`, 'ok');
+        setTimeout(hideBanner, 1800);
+      } catch (err) {
+        showBanner(`Gagal menyimpan ${id}: ${err.message}`, 'err');
+      }
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || '');
+          const idx = res.indexOf(',');
+          resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleUploadFile(id, file) {
+      const controller = new AbortController();
+      uploadControllers.set(id, controller);
+      renderDashboard();
+      showBanner(`Mengupload foto untuk ${id}...`, 'info');
+
+      try {
+        const base64 = await fileToBase64(file);
+        const data = await postApi({
+          action: 'upload_photo',
+          ID: id,
+          fileName: file.name || `${id}.jpg`,
+          mimeType: file.type || 'image/jpeg',
+          base64
+        }, controller.signal);
+
+        const url = data.url || data.fileUrl || data.DOKUMENTASI || '';
+        const row = rows.find(r => r.ID === id);
+        if (row && url) row.DOKUMENTASI = url;
+
+        showBanner(`Foto ${id} berhasil diupload.`, 'ok');
+        setTimeout(hideBanner, 2200);
+      } catch (err) {
+        if (err.name === 'AbortError') {
+          showBanner(`Upload ${id} dibatalkan.`, 'info');
+        } else {
+          showBanner(`Gagal upload ${id}: ${err.message}`, 'err');
+        }
+      } finally {
+        uploadControllers.delete(id);
+        renderDashboard();
+      }
+    }
+
+    function bindDashboardEvents() {
+      document.querySelectorAll('.floor-header').forEach(el => {
+        el.addEventListener('click', () => {
+          const fl = el.dataset.floorKey;
+          if (expandedFloors.has(fl)) expandedFloors.delete(fl);
+          else expandedFloors.add(fl);
+          renderDashboard();
+        });
+      });
+
+      document.querySelectorAll('.room-header').forEach(el => {
+        el.addEventListener('click', () => {
+          const rk = el.dataset.roomKey;
+          if (expandedRooms.has(rk)) expandedRooms.delete(rk);
+          else expandedRooms.add(rk);
+          renderDashboard();
+        });
+      });
+
+      document.querySelectorAll('.chk-done').forEach(el => {
+        el.addEventListener('change', () => {
+          const id = el.dataset.id;
+          const status = el.checked ? 'Selesai' : 'Belum Selesai';
+          const today = el.checked ? new Date().toISOString().slice(0, 10) : '';
+          saveRowUpdate(id, { Status: status, TanggalSelesai: today });
+          renderDashboard();
+        });
+      });
+
+      document.querySelectorAll('[data-cycle-id]').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = el.dataset.cycleId;
+          const row = rows.find(r => r.ID === id);
+          if (!row) return;
+          const st = nextStatus(row.Status);
+          const date = st === 'Selesai' ? (row.TanggalSelesai || new Date().toISOString().slice(0, 10)) : '';
+          saveRowUpdate(id, { Status: st, TanggalSelesai: date });
+          renderDashboard();
+        });
+      });
+
+      document.querySelectorAll('.inp-date').forEach(el => {
+        el.addEventListener('change', () => saveRowUpdate(el.dataset.id, { TanggalSelesai: el.value }));
+      });
+
+      document.querySelectorAll('.inp-note').forEach(el => {
+        el.addEventListener('change', () => saveRowUpdate(el.dataset.id, { Catatan: el.value }));
+      });
+
+      document.querySelectorAll('[data-upload-id]').forEach(el => {
+        el.addEventListener('click', () => {
+          activeUploadTargetId = el.dataset.uploadId;
+          $('photoFileInput').value = '';
+          $('photoFileInput').click();
+        });
+      });
+
+      document.querySelectorAll('[data-cancel-id]').forEach(el => {
+        el.addEventListener('click', () => {
+          const ctrl = uploadControllers.get(el.dataset.cancelId);
+          if (ctrl) ctrl.abort();
+        });
+      });
+
+      document.querySelectorAll('[data-del-id]').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = el.dataset.delId;
+          if (!confirm(`Hapus referensi foto untuk ${id}?`)) return;
+          saveRowUpdate(id, { DOKUMENTASI: '' });
+          renderDashboard();
+        });
+      });
+
+      document.querySelectorAll('[data-preview-id]').forEach(el => {
+        el.addEventListener('click', () => {
+          const row = rows.find(r => r.ID === el.dataset.previewId);
+          if (!row || !row.DOKUMENTASI) return;
+          $('previewTitle').textContent = `${row.ID} — ${row.ItemPekerjaan}`;
+          $('previewImg').src = toDisplayPhotoUrl(row.DOKUMENTASI);
+          $('previewDriveLink').href = row.DOKUMENTASI;
+          $('previewModal').classList.add('open');
+        });
+      });
+    }
+
+    function openGallery() {
+      const items = rows.filter(r => r.DOKUMENTASI);
+      $('galleryGrid').innerHTML = items.length
+        ? items.map(r => `
+            <div class="gallery-item">
+              <img src="${esc(toDisplayPhotoUrl(r.DOKUMENTASI))}" alt="${esc(r.ID)}" data-gal-id="${esc(r.ID)}" />
+              <div style="margin-top:6px;font-weight:700">${esc(r.ID)}</div>
+              <div>${esc(r.Lantai)} • ${esc(r.NamaRuangan)}</div>
+            </div>
+          `).join('')
+        : '<div>Belum ada foto tersimpan.</div>';
+
+      $('galleryGrid').querySelectorAll('[data-gal-id]').forEach(img => {
+        img.addEventListener('click', () => {
+          const row = rows.find(r => r.ID === img.dataset.galId);
+          if (!row) return;
+          $('galleryModal').classList.remove('open');
+          $('previewTitle').textContent = `${row.ID} — ${row.ItemPekerjaan}`;
+          $('previewImg').src = toDisplayPhotoUrl(row.DOKUMENTASI);
+          $('previewDriveLink').href = row.DOKUMENTASI;
+          $('previewModal').classList.add('open');
+        });
+      });
+
+      $('galleryModal').classList.add('open');
+    }
+
+    async function exportExcel() {
+      if (!window.ExcelJS) return;
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Checklist_Detail');
+      ws.columns = [
+        { header: 'ID', key: 'ID', width: 12 },
+        { header: 'Lantai', key: 'Lantai', width: 16 },
+        { header: 'No. Ruangan', key: 'NoRuangan', width: 14 },
+        { header: 'Nama Ruangan', key: 'NamaRuangan', width: 24 },
+        { header: 'Disiplin', key: 'Disiplin', width: 16 },
+        { header: 'Item Pekerjaan', key: 'ItemPekerjaan', width: 34 },
+        { header: 'Status', key: 'Status', width: 16 },
+        { header: 'Tanggal Selesai', key: 'TanggalSelesai', width: 16 },
+        { header: 'Catatan', key: 'Catatan', width: 28 },
+        { header: 'DOKUMENTASI', key: 'DOKUMENTASI', width: 42 }
+      ];
+      getFilteredRows().forEach(r => ws.addRow(r));
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Project_Monitoring_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    $('photoFileInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file && activeUploadTargetId) handleUploadFile(activeUploadTargetId, file);
+    });
+
+    $('btnRefresh').addEventListener('click', loadData);
+    $('btnGallery').addEventListener('click', openGallery);
+    $('btnExport').addEventListener('click', exportExcel);
+    $('btnClosePreview').addEventListener('click', () => $('previewModal').classList.remove('open'));
+    $('btnCloseGallery').addEventListener('click', () => $('galleryModal').classList.remove('open'));
+
+    $('btnExpandAll').addEventListener('click', () => {
+      rows.forEach(r => {
+        expandedFloors.add(r.Lantai);
+        expandedRooms.add(`${r.Lantai}||${r.NoRuangan}||${r.NamaRuangan}`);
+      });
+      renderDashboard();
+    });
+
+    $('btnCollapseAll').addEventListener('click', () => {
+      expandedFloors.clear();
+      expandedRooms.clear();
+      renderDashboard();
+    });
+
+    ['qSearch', 'fFloor', 'fRoom', 'fDiscipline', 'fStatus'].forEach(id => {
+      $(id).addEventListener('input', renderDashboard);
+      $(id).addEventListener('change', renderDashboard);
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
