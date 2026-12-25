@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
   <title>Project Monitoring Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -20,38 +21,19 @@
       --amber-fg: #b45309;
     }
     *, *::before, *::after { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-    }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--ink); }
     .topbar {
-      background: var(--navy);
-      color: #fff;
-      padding: 12px 18px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      justify-content: space-between;
-      position: sticky;
-      top: 0;
-      z-index: 30;
+      background: var(--navy); color: #fff; padding: 12px 18px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 30;
     }
     .topbar-left { display: flex; flex-direction: column; gap: 2px; }
     .topbar h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
     .topbar-sub { font-size: 0.76rem; color: #cbd5e1; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
     .btn {
-      border: 1px solid rgba(255,255,255,0.28);
-      background: rgba(255,255,255,0.12);
-      color: #fff;
-      padding: 6px 11px;
-      border-radius: 6px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.12);
+      color: #fff; padding: 6px 11px; border-radius: 6px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
     }
     .btn.primary { background: #2563eb; border-color: #2563eb; }
     .btn.excel { background: #16a34a; border-color: #16a34a; }
@@ -59,200 +41,60 @@
     .btn.light { background: #fff; color: var(--ink); border-color: var(--line); }
 
     .container { max-width: 1400px; margin: 0 auto; padding: 14px 18px 48px; }
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
     @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    .kpi-card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 10px 14px;
-    }
+    .kpi-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
     .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
     .kpi-val { font-size: 1.35rem; font-weight: 800; margin-top: 2px; color: var(--navy); }
 
-    .floor-cards {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 12px;
-    }
+    .floor-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
     @media (max-width: 900px) { .floor-cards { grid-template-columns: 1fr; } }
-    .floor-card {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 12px 14px;
-      cursor: pointer;
-    }
+    .floor-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; cursor: pointer; }
     .floor-card.active { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(37,99,235,0.16); }
     .floor-head { display: flex; justify-content: space-between; align-items: center; }
-    .pct-pill {
-      background: var(--green-bg);
-      color: var(--green-fg);
-      font-weight: 700;
-      font-size: 0.78rem;
-      padding: 2px 8px;
-      border-radius: 999px;
-    }
+    .pct-pill { background: var(--green-bg); color: var(--green-fg); font-weight: 700; font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; }
     .bar { height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .bar > i { display: block; height: 100%; background: #16a34a; }
 
-    .denah-panel {
-      display: none;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
-    }
+    .denah-panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
     .denah-panel.open { display: block; }
-    .denah-top {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-    .denah-stage {
-      position: relative;
-      width: 100%;
-      background: #0f172a;
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      overflow: auto;
-      max-height: 540px;
-    }
+    .denah-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .denah-stage { position: relative; width: 100%; background: #0f172a; border: 1px solid var(--line); border-radius: 6px; overflow: auto; max-height: 540px; }
     .denah-stage img { display: block; width: 100%; height: auto; user-select: none; }
     .pos-marker {
-      position: absolute;
-      transform: translate(-50%, -50%);
-      width: 24px;
-      height: 24px;
-      border-radius: 999px;
-      background: #2563eb;
-      border: 3px solid #ffffff;
-      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.35), 0 4px 12px rgba(0,0,0,0.45);
-      pointer-events: none;
-      z-index: 10;
+      position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px; border-radius: 999px;
+      background: #2563eb; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(37,99,235,0.35), 0 4px 12px rgba(0,0,0,0.45);
+      pointer-events: none; z-index: 10;
     }
     .pos-label {
-      position: absolute;
-      transform: translate(-50%, calc(-100% - 14px));
-      background: var(--navy);
-      color: #fff;
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.35);
-      pointer-events: none;
-      z-index: 11;
+      position: absolute; transform: translate(-50%, calc(-100% - 14px)); background: var(--navy); color: #fff;
+      font-size: 0.74rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.35); pointer-events: none; z-index: 11;
     }
 
     .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-    .filters input, .filters select {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 8px 10px;
-      font-size: 0.84rem;
-      color: var(--ink);
-    }
+    .filters input, .filters select { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 0.84rem; color: var(--ink); }
     .filters input { flex: 1 1 260px; }
 
-    .floor-section {
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      overflow: hidden;
-      margin-bottom: 14px;
-    }
-    .floor-banner {
-      background: var(--navy);
-      color: #fff;
-      padding: 10px 14px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
+    .floor-section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+    .floor-banner { background: var(--navy); color: #fff; padding: 10px 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
     .floor-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .room-block { border-top: 1px solid var(--line); }
-    .room-header {
-      padding: 10px 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      background: #f8fafc;
-    }
+    .room-header { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; background: #f8fafc; }
     .room-header.active-room { background: #eff6ff; box-shadow: inset 4px 0 0 var(--blue); }
     .room-meta { font-size: 0.78rem; color: var(--muted); }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
     th, td { padding: 8px 10px; border-top: 1px solid #e2e8f0; text-align: left; vertical-align: middle; }
     th { background: #f8fafc; color: #334155; font-size: 0.76rem; }
-    .status-badge {
-      display: inline-block;
-      padding: 2px 9px;
-      border-radius: 999px;
-      font-size: 0.74rem;
-      font-weight: 700;
-    }
+    .status-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
     .status-badge.done { background: var(--green-bg); color: var(--green-fg); }
     .status-badge.pending { background: var(--amber-bg); color: var(--amber-fg); }
-    .inp-inline {
-      width: 100%;
-      min-width: 130px;
-      padding: 5px 8px;
-      border: 1px solid var(--line);
-      border-radius: 5px;
-      font-size: 0.81rem;
-      background: #fff;
-      color: var(--ink);
-    }
-    .thumb {
-      width: 46px;
-      height: 34px;
-      object-fit: cover;
-      border-radius: 4px;
-      border: 1px solid var(--line);
-      vertical-align: middle;
-      margin-right: 6px;
-    }
-    .btn-foto {
-      padding: 4px 8px;
-      font-size: 0.76rem;
-      border: 1px solid var(--line);
-      background: #fff;
-      color: var(--ink);
-      border-radius: 5px;
-      cursor: pointer;
-    }
-    .notice {
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      color: #1e3a8a;
-      padding: 9px 12px;
-      border-radius: 6px;
-      font-size: 0.82rem;
-      margin-bottom: 12px;
-      display: none;
-    }
-    .notice.err {
-      background: #fef2f2;
-      border-color: #fecaca;
-      color: #991b1b;
-    }
+    .inp-inline { width: 100%; min-width: 130px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; font-size: 0.81rem; background: #fff; color: var(--ink); }
+    .thumb { width: 46px; height: 34px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); vertical-align: middle; margin-right: 6px; }
+    .btn-foto { padding: 4px 8px; font-size: 0.76rem; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 5px; cursor: pointer; }
+    .notice { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 9px 12px; border-radius: 6px; font-size: 0.82rem; margin-bottom: 12px; display: none; }
+    .notice.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
   </style>
 </head>
 <body>
@@ -268,7 +110,8 @@
       <button type="button" class="btn" id="btnCollapseAll">Kecilkan Semua Ruang</button>
       <button type="button" class="btn primary" id="btnRefresh">Refresh</button>
       <button type="button" class="btn warn" id="btnResetDraft">Reset Draft Lokal</button>
-      <button type="button" class="btn excel" id="btnExport">Export CSV (.csv)</button>
+      <button type="button" class="btn excel" id="btnExportXlsx">Export Matrix (.xlsx)</button>
+      <button type="button" class="btn excel" id="btnExportCsv">Export CSV (.csv)</button>
     </div>
   </header>
 
@@ -276,22 +119,10 @@
     <div id="notice" class="notice"></div>
 
     <section class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label">Total Ruangan</div>
-        <div class="kpi-val" id="kpiRooms">0</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Total Checklist Item</div>
-        <div class="kpi-val" id="kpiTotal">0</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Item Selesai</div>
-        <div class="kpi-val" id="kpiDone">0</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Progress Keseluruhan</div>
-        <div class="kpi-val" id="kpiPct">0%</div>
-      </div>
+      <div class="kpi-card"><div class="kpi-label">Total Ruangan</div><div class="kpi-val" id="kpiRooms">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Checklist Item</div><div class="kpi-val" id="kpiTotal">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Item Selesai</div><div class="kpi-val" id="kpiDone">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Progress Keseluruhan</div><div class="kpi-val" id="kpiPct">0%</div></div>
     </section>
 
     <section class="floor-cards" id="floorCards"></section>
@@ -324,12 +155,8 @@
         <option value="LANTAI 2">LANTAI 2</option>
         <option value="LANTAI 3">LANTAI 3</option>
       </select>
-      <select id="filterRoom">
-        <option value="ALL">Semua Ruangan</option>
-      </select>
-      <select id="filterDisiplin">
-        <option value="ALL">Semua Disiplin</option>
-      </select>
+      <select id="filterRoom"><option value="ALL">Semua Ruangan</option></select>
+      <select id="filterDisiplin"><option value="ALL">Semua Disiplin</option></select>
       <select id="filterStatus">
         <option value="ALL">Semua Status</option>
         <option value="Selesai">Selesai</option>
@@ -346,7 +173,6 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbzODHTPi9VM4Lt-BqhyjbrgfKH7dAlyZBRSBtOv8Zs4oJyZMrKwDzDAHLlf5yjQ2Wq7gQ/exec";
     const DATA_JSON_URL = "./data.json";
     const DRAFT_KEY = "monitoring_draft_v1";
-
     const FLOORS = ["LANTAI 1", "LANTAI 2", "LANTAI 3"];
     const FLOOR_IMAGES = {
       "LANTAI 1": "assets/denah-lt1.webp",
@@ -355,127 +181,75 @@
     };
 
     const SAMPLE_ITEMS = [
-      { id: "CHK-0001", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. DINDING", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" },
-      { id: "CHK-0002", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. LANTAI", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" },
-      { id: "CHK-0003", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "PLAFON", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" },
-      { id: "CHK-0004", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "SANITAIR", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" },
-      { id: "CHK-0005", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "PINTU", done: false, tanggalSelesai: "", catatan: "", foto: "" }
+      { id: "CHK-0001", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. DINDING", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" }
     ];
 
     let roomCoords = {};
-    let items = SAMPLE_ITEMS.map((x) => ({ ...x }));
+    let items = SAMPLE_ITEMS.map(x => ({ ...x }));
     let selectedFloor = "LANTAI 1";
     let activeRoomKey = null;
     let expandedRooms = new Set();
     let pendingFotoItemId = null;
     let onlyWithFoto = false;
 
-    const norm = (v) => String(v || "").trim().toUpperCase().replace(/^#/, "");
-    const makeKey = (floor, code, name) =>
-      `${String(floor || "").trim().toUpperCase()}::${norm(code) || String(name || "").trim().toUpperCase()}`;
-
-    const escapeHtml = (v) =>
-      String(v ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-
-    const formatDateShort = (v) => {
-      if (!v) return "";
-      const s = String(v).trim();
-      return s.length >= 10 ? s.slice(0, 10) : s;
-    };
+    const norm = v => String(v || "").trim().toUpperCase().replace(/^#/, "");
+    const makeKey = (floor, code, name) => `${String(floor || "").trim().toUpperCase()}::${norm(code) || String(name || "").trim().toUpperCase()}`;
+    const escapeHtml = v => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const formatDateShort = v => (!v ? "" : String(v).trim().slice(0, 10));
 
     function setNotice(msg, isErr = false) {
       const el = document.getElementById("notice");
-      if (!el) return;
       el.textContent = msg || "";
       el.classList.toggle("err", Boolean(isErr));
       el.style.display = msg ? "block" : "none";
     }
+    function setSyncStatus(msg) { document.getElementById("syncStatus").textContent = msg; }
 
-    function setSyncStatus(msg) {
-      const el = document.getElementById("syncStatus");
-      if (el) el.textContent = msg;
-    }
-
-    function loadDrafts() {
-      try {
-        return JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
-      } catch (_) {
-        return {};
-      }
-    }
-
+    function loadDrafts() { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}"); } catch (_) { return {}; } }
     function saveDraft(row) {
-      const drafts = loadDrafts();
-      drafts[row.id] = {
-        done: row.done,
-        tanggalSelesai: row.tanggalSelesai,
-        catatan: row.catatan,
-        foto: row.foto && !row.foto.startsWith("data:") ? row.foto : ""
-      };
-      try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
-      } catch (_) {}
+      const d = loadDrafts();
+      d[row.id] = { done: row.done, tanggalSelesai: row.tanggalSelesai, catatan: row.catatan, foto: row.foto && !row.foto.startsWith("data:") ? row.foto : "" };
+      try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (_) {}
     }
-
     function applyDraftsToItems() {
-      const drafts = loadDrafts();
-      for (const row of items) {
-        const d = drafts[row.id];
-        if (!d) continue;
-        if (typeof d.done === "boolean") row.done = d.done;
-        if (typeof d.tanggalSelesai === "string") row.tanggalSelesai = d.tanggalSelesai;
-        if (typeof d.catatan === "string") row.catatan = d.catatan;
-        if (typeof d.foto === "string" && d.foto && !row.foto) row.foto = d.foto;
+      const d = loadDrafts();
+      for (const r of items) {
+        const x = d[r.id];
+        if (!x) continue;
+        if (typeof x.done === "boolean") r.done = x.done;
+        if (typeof x.tanggalSelesai === "string") r.tanggalSelesai = x.tanggalSelesai;
+        if (typeof x.catatan === "string") r.catatan = x.catatan;
+        if (typeof x.foto === "string" && x.foto && !r.foto) r.foto = x.foto;
       }
     }
 
     async function postToApi(payload) {
-      if (!API_URL) return null;
       const res = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload),
         redirect: "follow"
       });
-      const text = await res.text();
-      let json;
-      try {
-        json = JSON.parse(text);
-      } catch (_) {
-        throw new Error("Respons POST bukan JSON");
-      }
+      const json = JSON.parse(await res.text());
       if (!json.ok) throw new Error(json.error || "Gagal sinkron ke Sheet");
       return json;
     }
 
     function normalizeRows(rows) {
       return rows
-        .filter((r) => r && (r["Nama Ruangan"] || r.namaRuangan || r["Item Pekerjaan"] || r.item))
-        .map((r, idx) => {
-          const floor = String(r.Lantai || r.floor || r.lantai || "LANTAI 1").trim().toUpperCase();
-          const noRuangan = String(r["No. Ruangan"] || r.noRuangan || "#001").trim();
-          const namaRuangan = String(r["Nama Ruangan"] || r.namaRuangan || "RUANGAN").trim();
-          const item = String(r["Item Pekerjaan"] || r.item || "").trim();
-          const disiplin = String(r.Disiplin || r.disiplin || "ARSITEKTUR").trim().toUpperCase();
-          const statusRaw = String(r.Status || r.status || "").trim().toLowerCase();
-          const id = String(r.ID || r.id || `CHK-${String(idx + 1).padStart(4, "0")}`).trim();
-          return {
-            id,
-            floor,
-            noRuangan,
-            namaRuangan,
-            disiplin,
-            item,
-            done: statusRaw === "selesai" || r.done === true,
-            tanggalSelesai: formatDateShort(r["Tanggal Selesai"] || r.tanggalSelesai || ""),
-            catatan: String(r.Catatan || r.catatan || "").trim(),
-            foto: String(r.DOKUMENTASI || r.foto || "").trim()
-          };
-        });
+        .filter(r => r && (r["Nama Ruangan"] || r.namaRuangan || r["Item Pekerjaan"] || r.item))
+        .map((r, i) => ({
+          id: String(r.ID || r.id || `CHK-${String(i + 1).padStart(4, "0")}`).trim(),
+          floor: String(r.Lantai || r.floor || "LANTAI 1").trim().toUpperCase(),
+          noRuangan: String(r["No. Ruangan"] || r.noRuangan || "#001").trim(),
+          namaRuangan: String(r["Nama Ruangan"] || r.namaRuangan || "RUANGAN").trim(),
+          disiplin: String(r.Disiplin || r.disiplin || "ARSITEKTUR").trim().toUpperCase(),
+          item: String(r["Item Pekerjaan"] || r.item || "").trim(),
+          done: String(r.Status || r.status || "").trim().toLowerCase() === "selesai" || r.done === true,
+          tanggalSelesai: formatDateShort(r["Tanggal Selesai"] || r.tanggalSelesai || ""),
+          catatan: String(r.Catatan || r.catatan || "").trim(),
+          foto: String(r.DOKUMENTASI || r["Foto URL"] || r.foto || "").trim()
+        }));
     }
 
     async function loadFloorPlans() {
@@ -484,14 +258,16 @@
         const res = await fetch("./floor-plans.json?t=" + Date.now(), { cache: "no-store" });
         if (!res.ok) return;
         const json = await res.json();
-        for (const floor of FLOORS) {
-          const plan = json[floor];
-          if (plan?.image) FLOOR_IMAGES[floor] = plan.image;
-          for (const r of (plan?.rooms || [])) {
-            const key = makeKey(floor, r.noRuangan, r.nama);
-            const cx = Number(r.x ?? 50) + Number(r.w ?? 0) / 2;
-            const cy = Number(r.y ?? 50) + Number(r.h ?? 0) / 2;
-            roomCoords[key] = { x: cx, y: cy, floor, nama: r.nama, noRuangan: r.noRuangan };
+        for (const fl of FLOORS) {
+          const p = json[fl];
+          if (p?.image) FLOOR_IMAGES[fl] = p.image;
+          for (const r of (p?.rooms || [])) {
+            const key = makeKey(fl, r.noRuangan, r.nama);
+            roomCoords[key] = {
+              x: Number(r.x ?? 50) + Number(r.w ?? 0) / 2,
+              y: Number(r.y ?? 50) + Number(r.h ?? 0) / 2,
+              floor: fl, nama: r.nama, noRuangan: r.noRuangan
+            };
           }
         }
       } catch (_) {}
@@ -499,78 +275,68 @@
 
     async function loadItems() {
       let apiErr = "";
-      if (API_URL) {
-        try {
-          const res = await fetch(API_URL + (API_URL.includes("?") ? "&" : "?") + "t=" + Date.now(), {
-            cache: "no-store",
-            redirect: "follow"
-          });
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const json = await res.json();
-          if (json && json.ok === false) throw new Error(json.error || "ok:false");
-          const rows = Array.isArray(json) ? json : (json.rows || json.data || json.records || []);
-          const normalized = normalizeRows(rows);
-          if (normalized.length) {
-            items = normalized;
-            applyDraftsToItems();
-            setNotice("");
-            setSyncStatus(`Sumber: Google Sheets API (${items.length} item) • ${new Date().toLocaleTimeString("id-ID")}`);
-            return;
-          }
-          apiErr = "0 baris data";
-        } catch (err) {
-          apiErr = err.message || String(err);
+      try {
+        const res = await fetch(API_URL + "?t=" + Date.now(), { cache: "no-store", redirect: "follow" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const json = await res.json();
+        if (json?.ok === false) throw new Error(json.error || "ok:false");
+        const normRows = normalizeRows(json.rows || json.data || []);
+        if (normRows.length) {
+          items = normRows;
+          applyDraftsToItems();
+          setNotice("");
+          setSyncStatus(`Sumber: Google Sheets API (${items.length} item) • ${new Date().toLocaleTimeString("id-ID")}`);
+          return;
         }
-      }
+        apiErr = "0 baris data";
+      } catch (e) { apiErr = e.message || String(e); }
 
       try {
         const res = await fetch(DATA_JSON_URL + "?t=" + Date.now(), { cache: "no-store" });
         if (res.ok) {
           const json = await res.json();
-          const rows = Array.isArray(json) ? json : (json.rows || json.data || json.records || []);
-          const normalized = normalizeRows(rows);
-          if (normalized.length) {
-            items = normalized;
+          const normRows = normalizeRows(json.rows || json.data || json || []);
+          if (normRows.length) {
+            items = normRows;
             applyDraftsToItems();
-            setNotice(apiErr ? `API gagal (${apiErr}). Memuat data.json.` : "Memuat data statis dari data.json.");
+            setNotice(`API gagal (${apiErr}). Memuat data.json.`);
             setSyncStatus(`Sumber: data.json (${items.length} item)`);
             return;
           }
         }
       } catch (_) {}
 
-      items = SAMPLE_ITEMS.map((x) => ({ ...x }));
+      items = SAMPLE_ITEMS.map(x => ({ ...x }));
       applyDraftsToItems();
-      setNotice(apiErr ? `API gagal (${apiErr}). Menampilkan data contoh.` : "Menampilkan data contoh.", Boolean(apiErr));
+      setNotice(`API gagal (${apiErr}). Menampilkan data contoh.`, true);
       setSyncStatus("Sumber: SAMPLE_ITEMS");
     }
 
     function showRoomOnDenah(key, scroll = true) {
-      const coord = roomCoords[key];
-      const roomItem = items.find((it) => makeKey(it.floor, it.noRuangan, it.namaRuangan) === key);
-      const floor = coord?.floor || roomItem?.floor || selectedFloor;
-      selectedFloor = floor;
+      const c = roomCoords[key];
+      const it = items.find(x => makeKey(x.floor, x.noRuangan, x.namaRuangan) === key);
+      const fl = c?.floor || it?.floor || selectedFloor;
+      selectedFloor = fl;
       activeRoomKey = key;
 
-      const panel = document.getElementById("denahPanel");
-      panel.classList.add("open");
-      document.getElementById("denahImg").src = FLOOR_IMAGES[floor] || FLOOR_IMAGES["LANTAI 1"];
-      document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+      document.getElementById("denahPanel").classList.add("open");
+      document.getElementById("denahImg").src = FLOOR_IMAGES[fl];
+      document.getElementById("denahTitle").textContent = `Denah ${fl}`;
 
       const marker = document.getElementById("posMarker");
       const label = document.getElementById("posLabel");
-      const nama = roomItem?.namaRuangan || coord?.nama || "";
-      const kode = roomItem?.noRuangan || coord?.noRuangan || "";
+      const nama = it?.namaRuangan || c?.nama || "";
+      const kode = it?.noRuangan || c?.noRuangan || "";
 
-      if (coord) {
+      if (c) {
         marker.style.display = "block";
-        marker.style.left = `${coord.x}%`;
-        marker.style.top = `${coord.y}%`;
+        marker.style.left = `${c.x}%`;
+        marker.style.top = `${c.y}%`;
         label.style.display = "block";
-        label.style.left = `${coord.x}%`;
-        label.style.top = `${coord.y}%`;
+        label.style.left = `${c.x}%`;
+        label.style.top = `${c.y}%`;
         label.textContent = `${nama} (${kode})`;
-        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — ${coord.x.toFixed(0)}%, ${coord.y.toFixed(0)}%`;
+        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — ${c.x.toFixed(0)}%, ${c.y.toFixed(0)}%`;
         if (scroll) marker.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
       } else {
         marker.style.display = "none";
@@ -581,8 +347,8 @@
     }
 
     function renderKpi() {
-      const roomKeys = new Set(items.map((i) => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
-      const done = items.filter((i) => i.done).length;
+      const roomKeys = new Set(items.map(i => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
+      const done = items.filter(i => i.done).length;
       const pct = items.length ? ((done / items.length) * 100).toFixed(1) : "0.0";
       document.getElementById("kpiRooms").textContent = roomKeys.size.toLocaleString("id-ID");
       document.getElementById("kpiTotal").textContent = items.length.toLocaleString("id-ID");
@@ -593,28 +359,24 @@
     function renderFloorCards() {
       const wrap = document.getElementById("floorCards");
       wrap.innerHTML = "";
-      for (const floor of FLOORS) {
-        const fItems = items.filter((i) => i.floor === floor);
-        const roomSet = new Set(fItems.map((i) => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
-        const doneCount = fItems.filter((i) => i.done).length;
+      for (const fl of FLOORS) {
+        const fItems = items.filter(i => i.floor === fl);
+        const roomSet = new Set(fItems.map(i => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
+        const doneCount = fItems.filter(i => i.done).length;
         const pct = fItems.length ? Math.round((doneCount / fItems.length) * 100) : 0;
-
         const card = document.createElement("div");
-        card.className = `floor-card ${selectedFloor === floor ? "active" : ""}`;
+        card.className = `floor-card ${selectedFloor === fl ? "active" : ""}`;
         card.innerHTML = `
-          <div class="floor-head">
-            <strong>${floor}</strong>
-            <span class="pct-pill">${pct}%</span>
-          </div>
+          <div class="floor-head"><strong>${fl}</strong><span class="pct-pill">${pct}%</span></div>
           <div class="room-meta">${roomSet.size} ruangan • ${doneCount} / ${fItems.length} selesai</div>
           <div class="bar"><i style="width:${pct}%"></i></div>
         `;
         card.addEventListener("click", () => {
-          selectedFloor = floor;
-          document.getElementById("filterFloor").value = floor;
+          selectedFloor = fl;
+          document.getElementById("filterFloor").value = fl;
           document.getElementById("denahPanel").classList.add("open");
-          document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
-          document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+          document.getElementById("denahImg").src = FLOOR_IMAGES[fl];
+          document.getElementById("denahTitle").textContent = `Denah ${fl}`;
           render();
         });
         wrap.appendChild(card);
@@ -630,49 +392,39 @@
         if (!seenRooms.has(k)) seenRooms.set(k, `${it.floor} — ${it.namaRuangan} (${it.noRuangan})`);
       }
       selRoom.innerHTML = `<option value="ALL">Semua Ruangan</option>` +
-        Array.from(seenRooms.entries())
-          .sort((a, b) => a[1].localeCompare(b[1]))
-          .map(([k, lbl]) => `<option value="${escapeHtml(k)}">${escapeHtml(lbl)}</option>`)
-          .join("");
+        Array.from(seenRooms.entries()).sort((a,b) => a[1].localeCompare(b[1]))
+          .map(([k, lbl]) => `<option value="${escapeHtml(k)}">${escapeHtml(lbl)}</option>`).join("");
       selRoom.value = seenRooms.has(curRoom) ? curRoom : "ALL";
 
       const selDisp = document.getElementById("filterDisiplin");
       const curDisp = selDisp.value;
-      const disiplins = Array.from(new Set(items.map((i) => i.disiplin).filter(Boolean))).sort();
+      const disiplins = Array.from(new Set(items.map(i => i.disiplin).filter(Boolean))).sort();
       selDisp.innerHTML = `<option value="ALL">Semua Disiplin</option>` +
-        disiplins.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
+        disiplins.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
       selDisp.value = disiplins.includes(curDisp) ? curDisp : "ALL";
     }
 
     function render() {
-      renderKpi();
-      renderFloorCards();
-      renderFilterOptions();
-
+      renderKpi(); renderFloorCards(); renderFilterOptions();
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const fFloor = document.getElementById("filterFloor").value;
       const fRoom = document.getElementById("filterRoom").value;
       const fDisp = document.getElementById("filterDisiplin").value;
       const fStat = document.getElementById("filterStatus").value;
-
       const wrap = document.getElementById("sections");
       wrap.innerHTML = "";
 
-      for (const floor of FLOORS) {
-        if (fFloor !== "ALL" && fFloor !== floor) continue;
-
-        const floorItems = items.filter((it) => {
-          if (it.floor !== floor) return false;
+      for (const fl of FLOORS) {
+        if (fFloor !== "ALL" && fFloor !== fl) continue;
+        const floorItems = items.filter(it => {
+          if (it.floor !== fl) return false;
           const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
           if (fRoom !== "ALL" && k !== fRoom) return false;
           if (fDisp !== "ALL" && it.disiplin !== fDisp) return false;
           if (fStat === "Selesai" && !it.done) return false;
           if (fStat === "Belum" && it.done) return false;
           if (onlyWithFoto && !it.foto) return false;
-          if (q) {
-            const hay = `${it.floor} ${it.noRuangan} ${it.namaRuangan} ${it.disiplin} ${it.item} ${it.catatan}`.toLowerCase();
-            return hay.includes(q);
-          }
+          if (q) return `${it.floor} ${it.noRuangan} ${it.namaRuangan} ${it.disiplin} ${it.item} ${it.catatan}`.toLowerCase().includes(q);
           return true;
         });
 
@@ -683,17 +435,14 @@
           roomMap.get(k).rows.push(it);
         }
 
-        const fDone = floorItems.filter((i) => i.done).length;
+        const fDone = floorItems.filter(i => i.done).length;
         const fPct = floorItems.length ? Math.round((fDone / floorItems.length) * 100) : 0;
 
         const sec = document.createElement("section");
         sec.className = "floor-section";
         sec.innerHTML = `
           <div class="floor-banner">
-            <div>
-              <strong>${floor}</strong>
-              <div class="room-meta" style="color:#cbd5e1;">${roomMap.size} ruangan • ${fDone} / ${floorItems.length} selesai (${fPct}%)</div>
-            </div>
+            <div><strong>${fl}</strong><div class="room-meta" style="color:#cbd5e1;">${roomMap.size} ruangan • ${fDone} / ${floorItems.length} selesai (${fPct}%)</div></div>
             <div class="floor-actions">
               <button type="button" class="btn light floor-expand">Buka Semua Ruang</button>
               <button type="button" class="btn light floor-collapse">Kecilkan Semua Ruang</button>
@@ -701,35 +450,22 @@
             </div>
           </div>
         `;
-
-        sec.querySelector(".floor-expand").addEventListener("click", () => {
-          roomMap.forEach((_, k) => expandedRooms.add(k));
-          render();
-        });
-        sec.querySelector(".floor-collapse").addEventListener("click", () => {
-          roomMap.forEach((_, k) => expandedRooms.delete(k));
-          render();
-        });
+        sec.querySelector(".floor-expand").addEventListener("click", () => { roomMap.forEach((_, k) => expandedRooms.add(k)); render(); });
+        sec.querySelector(".floor-collapse").addEventListener("click", () => { roomMap.forEach((_, k) => expandedRooms.delete(k)); render(); });
         sec.querySelector(".floor-denah").addEventListener("click", () => {
-          selectedFloor = floor;
-          document.getElementById("denahPanel").classList.add("open");
-          document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
-          document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+          selectedFloor = fl; document.getElementById("denahPanel").classList.add("open");
+          document.getElementById("denahImg").src = FLOOR_IMAGES[fl]; document.getElementById("denahTitle").textContent = `Denah ${fl}`;
         });
 
         for (const rm of roomMap.values()) {
           const isOpen = expandedRooms.has(rm.key);
-          const rDone = rm.rows.filter((x) => x.done).length;
+          const rDone = rm.rows.filter(x => x.done).length;
           const rPct = rm.rows.length ? Math.round((rDone / rm.rows.length) * 100) : 0;
-
           const block = document.createElement("div");
           block.className = "room-block";
           block.innerHTML = `
             <div class="room-header ${rm.key === activeRoomKey ? "active-room" : ""}">
-              <div>
-                <strong>${escapeHtml(rm.name)}</strong>
-                <div class="room-meta">No. ${escapeHtml(rm.code)}</div>
-              </div>
+              <div><strong>${escapeHtml(rm.name)}</strong><div class="room-meta">No. ${escapeHtml(rm.code)}</div></div>
               <div style="display:flex;align-items:center;gap:8px;">
                 <span class="room-meta">${rDone} / ${rm.rows.length} selesai</span>
                 <span class="pct-pill">${rPct}%</span>
@@ -737,10 +473,8 @@
               </div>
             </div>
           `;
-
           block.querySelector(".room-header").addEventListener("click", () => {
-            if (expandedRooms.has(rm.key)) expandedRooms.delete(rm.key);
-            else expandedRooms.add(rm.key);
+            if (expandedRooms.has(rm.key)) expandedRooms.delete(rm.key); else expandedRooms.add(rm.key);
             showRoomOnDenah(rm.key, false);
           });
 
@@ -748,20 +482,7 @@
             const tWrap = document.createElement("div");
             tWrap.className = "table-wrap";
             const tbl = document.createElement("table");
-            tbl.innerHTML = `
-              <thead>
-                <tr>
-                  <th style="width:44px;">Cek</th>
-                  <th>Disiplin</th>
-                  <th>Item Pekerjaan</th>
-                  <th>Status</th>
-                  <th>Tgl Selesai</th>
-                  <th>Catatan</th>
-                  <th>Foto Lapangan</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            `;
+            tbl.innerHTML = `<thead><tr><th style="width:44px;">Cek</th><th>Disiplin</th><th>Item Pekerjaan</th><th>Status</th><th>Tgl Selesai</th><th>Catatan</th><th>Foto Lapangan</th></tr></thead><tbody></tbody>`;
             const tbody = tbl.querySelector("tbody");
             for (const row of rm.rows) {
               const tr = document.createElement("tr");
@@ -777,46 +498,23 @@
                   <button type="button" class="btn-foto">${row.foto ? "Ganti Foto" : "+ Foto"}</button>
                 </td>
               `;
-
-              tr.querySelector('input[type="checkbox"]').addEventListener("change", async (e) => {
+              tr.querySelector('input[type="checkbox"]').addEventListener("change", async e => {
                 row.done = e.target.checked;
-                if (row.done && !row.tanggalSelesai) {
-                  row.tanggalSelesai = new Date().toISOString().slice(0, 10);
-                }
-                saveDraft(row);
-                render();
-                try {
-                  await postToApi({
-                    ID: row.id,
-                    Status: row.done ? "Selesai" : "Belum",
-                    "Tanggal Selesai": row.tanggalSelesai,
-                    Catatan: row.catatan
-                  });
-                } catch (err) {
-                  setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true);
-                }
+                if (row.done && !row.tanggalSelesai) row.tanggalSelesai = new Date().toISOString().slice(0, 10);
+                saveDraft(row); render();
+                try { await postToApi({ ID: row.id, Status: row.done ? "Selesai" : "Belum Selesai", "Tanggal Selesai": row.tanggalSelesai, Catatan: row.catatan }); }
+                catch (err) { setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true); }
               });
-
-              tr.querySelector('input[type="text"]').addEventListener("change", async (e) => {
+              tr.querySelector('input[type="text"]').addEventListener("change", async e => {
                 row.catatan = e.target.value;
-                saveDraft(row);
-                try {
-                  await postToApi({
-                    ID: row.id,
-                    Status: row.done ? "Selesai" : "Belum",
-                    "Tanggal Selesai": row.tanggalSelesai,
-                    Catatan: row.catatan
-                  });
-                } catch (err) {
-                  setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true);
-                }
+                saveDraft(row); render();
+                try { await postToApi({ ID: row.id, Status: row.done ? "Selesai" : "Belum Selesai", "Tanggal Selesai": row.tanggalSelesai, Catatan: row.catatan }); }
+                catch (err) { setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true); }
               });
-
               tr.querySelector(".btn-foto").addEventListener("click", () => {
                 pendingFotoItemId = row.id;
                 document.getElementById("fotoInput").click();
               });
-
               tbody.appendChild(tr);
             }
             tWrap.appendChild(tbl);
@@ -827,78 +525,88 @@
       }
     }
 
+    function exportMatrixXlsx() {
+      const wb = XLSX.utils.book_new();
+      for (const fl of FLOORS) {
+        const floorRows = items.filter(it => it.floor === fl);
+        if (!floorRows.length) continue;
+
+        const itemCols = Array.from(new Set(floorRows.map(r => String(r.item || "").trim().toUpperCase()).filter(Boolean)));
+        const roomMap = new Map();
+        for (const r of floorRows) {
+          const code = norm(r.noRuangan).padStart(3, "0");
+          const key = `${code}::${r.namaRuangan}`;
+          if (!roomMap.has(key)) roomMap.set(key, { code, name: r.namaRuangan, checks: new Map() });
+          roomMap.get(key).checks.set(String(r.item || "").trim().toUpperCase(), Boolean(r.done));
+        }
+        const rooms = Array.from(roomMap.values()).sort((a, b) => a.code.localeCompare(b.code));
+        const totalCols = 2 + itemCols.length;
+
+        const aoa = [
+          ["MONITORING PENYELESAIAN PEKERJAAN", ...Array(totalCols - 1).fill("")],
+          [fl, "", ...Array(totalCols - 2).fill("")],
+          Array(totalCols).fill(""),
+          ["NO", "NAMA RUANGAN", ...itemCols],
+          ...rooms.map(rm => [rm.code, rm.name, ...itemCols.map(col => (rm.checks.get(col) ? "√" : ""))])
+        ];
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws["!merges"] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: totalCols - 1 } },
+          { s: { r: 1, c: 0 }, e: { r: 1, c: 1 } }
+        ];
+        ws["!cols"] = [{ wch: 8 }, { wch: 36 }, ...itemCols.map(() => ({ wch: 15 }))];
+        XLSX.utils.book_append_sheet(wb, ws, fl);
+      }
+      XLSX.writeFile(wb, `monitoring-matrix-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
     function exportCsv() {
-      const headers = ["ID", "Lantai", "No. Ruangan", "Nama Ruangan", "Disiplin", "Item Pekerjaan", "Status", "Tanggal Selesai", "Catatan", "DOKUMENTASI"];
-      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const headers = ["ID","Lantai","No. Ruangan","Nama Ruangan","Disiplin","Item Pekerjaan","Status","Tanggal Selesai","Catatan","DOKUMENTASI"];
+      const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
       const lines = [headers.map(esc).join(",")];
       for (const r of items) {
-        lines.push([
-          r.id, r.floor, r.noRuangan, r.namaRuangan, r.disiplin, r.item,
-          r.done ? "Selesai" : "Belum", r.tanggalSelesai, r.catatan, r.foto
-        ].map(esc).join(","));
+        lines.push([r.id,r.floor,r.noRuangan,r.namaRuangan,r.disiplin,r.item,r.done?"Selesai":"Belum Selesai",r.tanggalSelesai,r.catatan,r.foto].map(esc).join(","));
       }
       const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = `monitoring-checklist-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
+      a.href = url; a.download = `monitoring-checklist-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
       URL.revokeObjectURL(url);
     }
 
     function bindEvents() {
       document.getElementById("btnDenah").addEventListener("click", () => {
-        const panel = document.getElementById("denahPanel");
-        panel.classList.toggle("open");
-        document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor] || FLOOR_IMAGES["LANTAI 1"];
+        const p = document.getElementById("denahPanel"); p.classList.toggle("open");
+        document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
         document.getElementById("denahTitle").textContent = `Denah ${selectedFloor}`;
       });
-      document.getElementById("btnCloseDenah").addEventListener("click", () => {
-        document.getElementById("denahPanel").classList.remove("open");
-      });
-      document.querySelectorAll('#denahPanel [data-floor]').forEach((btn) => {
+      document.getElementById("btnCloseDenah").addEventListener("click", () => document.getElementById("denahPanel").classList.remove("open"));
+      document.querySelectorAll("#denahPanel [data-floor]").forEach(btn => {
         btn.addEventListener("click", () => {
           selectedFloor = btn.dataset.floor;
           document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
           document.getElementById("denahTitle").textContent = `Denah ${selectedFloor}`;
         });
       });
-      document.getElementById("btnFotos").addEventListener("click", (e) => {
-        onlyWithFoto = !onlyWithFoto;
-        e.target.classList.toggle("primary", onlyWithFoto);
-        render();
-      });
-      document.getElementById("btnExpandAll").addEventListener("click", () => {
-        items.forEach((it) => expandedRooms.add(makeKey(it.floor, it.noRuangan, it.namaRuangan)));
-        render();
-      });
-      document.getElementById("btnCollapseAll").addEventListener("click", () => {
-        expandedRooms.clear();
-        render();
-      });
-      document.getElementById("btnRefresh").addEventListener("click", async () => {
-        setSyncStatus("Sumber: menyinkronkan...");
-        await loadItems();
-        render();
-      });
-      document.getElementById("btnResetDraft").addEventListener("click", async () => {
-        localStorage.removeItem(DRAFT_KEY);
-        await loadItems();
-        render();
-        setNotice("Draft lokal dihapus.");
-      });
-      document.getElementById("btnExport").addEventListener("click", exportCsv);
+      document.getElementById("btnFotos").addEventListener("click", e => { onlyWithFoto = !onlyWithFoto; e.target.classList.toggle("primary", onlyWithFoto); render(); });
+      document.getElementById("btnExpandAll").addEventListener("click", () => { items.forEach(it => expandedRooms.add(makeKey(it.floor, it.noRuangan, it.namaRuangan))); render(); });
+      document.getElementById("btnCollapseAll").addEventListener("click", () => { expandedRooms.clear(); render(); });
+      document.getElementById("btnRefresh").addEventListener("click", async () => { setSyncStatus("Sumber: menyinkronkan..."); await loadItems(); render(); });
+      document.getElementById("btnResetDraft").addEventListener("click", async () => { localStorage.removeItem(DRAFT_KEY); await loadItems(); render(); setNotice("Draft lokal dihapus."); });
+      document.getElementById("btnExportXlsx").addEventListener("click", exportMatrixXlsx);
+      document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
 
-      ["searchInput", "filterFloor", "filterRoom", "filterDisiplin", "filterStatus"].forEach((id) => {
+      ["searchInput","filterFloor","filterRoom","filterDisiplin","filterStatus"].forEach(id => {
         document.getElementById(id).addEventListener("input", render);
         document.getElementById(id).addEventListener("change", render);
       });
 
-      document.getElementById("fotoInput").addEventListener("change", async (e) => {
+      document.getElementById("fotoInput").addEventListener("change", async e => {
         const file = e.target.files?.[0];
         e.target.value = "";
         if (!file || !pendingFotoItemId) return;
-        const row = items.find((x) => x.id === pendingFotoItemId);
+        const row = items.find(x => x.id === pendingFotoItemId);
         pendingFotoItemId = null;
         if (!row) return;
 
@@ -906,22 +614,10 @@
         reader.onload = async () => {
           const dataUrl = String(reader.result || "");
           const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
-          row.foto = dataUrl;
-          saveDraft(row);
-          render();
+          row.foto = dataUrl; saveDraft(row); render();
           try {
-            const resp = await postToApi({
-              action: "upload_photo",
-              ID: row.id,
-              fileName: file.name,
-              mimeType: file.type || "image/jpeg",
-              base64
-            });
-            if (resp?.url) {
-              row.foto = resp.url;
-              saveDraft(row);
-              render();
-            }
+            const resp = await postToApi({ action: "upload_photo", ID: row.id, fileName: file.name, mimeType: file.type || "image/jpeg", base64 });
+            if (resp?.url) { row.foto = resp.url; saveDraft(row); render(); }
           } catch (err) {
             setNotice("Foto tersimpan lokal, gagal upload ke Drive: " + err.message, true);
           }
@@ -936,7 +632,6 @@
       await loadItems();
       render();
     }
-
     init();
   </script>
 </body>
