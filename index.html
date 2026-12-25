@@ -61,7 +61,7 @@
     .denah-panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
     .denah-panel.open { display: block; }
     .denah-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .denah-stage { position: relative; width: 100%; background: #0f172a; border: 1px solid var(--line); border-radius: 6px; overflow: auto; max-height: 540px; }
+    .denah-stage { position: relative; width: 100%; background: #0f172a; border: 1px solid var(--line); border-radius: 6px; overflow: auto; max-height: 540px; cursor: crosshair; }
     .denah-stage img { display: block; width: 100%; height: auto; user-select: none; }
 
     .room-pin {
@@ -87,6 +87,14 @@
     }
     .room-tag.active, .denah-stage.show-all-labels .room-tag { display: block; }
     .room-tag.active { background: #1d4ed8; z-index: 16; }
+
+    .calib-marker {
+      position: absolute; transform: translate(-50%, -50%);
+      width: 16px; height: 16px; border-radius: 999px;
+      background: #dc2626; border: 2px solid #fff;
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.35);
+      pointer-events: none; z-index: 20;
+    }
 
     .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     .filters input, .filters select { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 0.84rem; color: var(--ink); }
@@ -147,13 +155,14 @@
       <div class="denah-top">
         <div>
           <strong id="denahTitle">Denah LANTAI 1</strong>
-          <span id="denahSubtitle" style="margin-left:8px;font-size:0.82rem;color:var(--muted);">Klik titik ruangan pada denah atau pilih ruangan</span>
+          <span id="denahSubtitle" style="margin-left:8px;font-size:0.82rem;color:var(--muted);">Klik titik ruangan atau klik denah untuk kalibrasi koordinat (x, y)</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button type="button" class="btn light" data-floor="LANTAI 1">Lantai 1</button>
           <button type="button" class="btn light" data-floor="LANTAI 2">Lantai 2</button>
           <button type="button" class="btn light" data-floor="LANTAI 3">Lantai 3</button>
           <button type="button" class="btn light" id="btnToggleLabels">Label Semua</button>
+          <button type="button" class="btn light" id="btnToggleCalib">Kalibrasi Klik</button>
           <button type="button" class="btn light" id="btnCloseDenah">Tutup</button>
         </div>
       </div>
@@ -207,9 +216,15 @@
     let pendingFotoItemId = null;
     let onlyWithFoto = false;
     let showAllLabels = false;
+    let calibMode = false;
 
-    const norm = v => String(v || "").trim().toUpperCase().replace(/^#/, "");
-    const makeKey = (floor, code, name) => `${String(floor || "").trim().toUpperCase()}::${norm(code) || String(name || "").trim().toUpperCase()}`;
+    const normCode = v => {
+      const s = String(v || "").trim().replace(/^#/, "");
+      if (!s) return "";
+      return /^\d+$/.test(s) ? String(Number(s)) : s.toUpperCase();
+    };
+    const makeKey = (floor, code, name) =>
+      `${String(floor || "").trim().toUpperCase()}::${normCode(code) || String(name || "").trim().toUpperCase()}`;
     const escapeHtml = v => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     const formatDateShort = v => (!v ? "" : String(v).trim().slice(0, 10));
 
@@ -278,15 +293,28 @@
           const p = json[fl];
           if (p?.image) FLOOR_IMAGES[fl] = p.image;
           for (const r of (p?.rooms || [])) {
-            const key = makeKey(fl, r.noRuangan, r.nama);
-            roomCoords[key] = {
-              x: Number(r.x ?? 50) + Number(r.w ?? 0) / 2,
-              y: Number(r.y ?? 50) + Number(r.h ?? 0) / 2,
-              floor: fl, nama: r.nama, noRuangan: r.noRuangan
-            };
+            const code = r.noRuangan ?? r.code ?? "";
+            const name = r.nama ?? r.namaRuangan ?? "";
+            const key = makeKey(fl, code, name);
+            const hasBox = r.w !== undefined || r.h !== undefined;
+            const x = hasBox ? Number(r.x ?? 50) + Number(r.w ?? 0) / 2 : Number(r.x ?? 50);
+            const y = hasBox ? Number(r.y ?? 50) + Number(r.h ?? 0) / 2 : Number(r.y ?? 50);
+            if (Number.isNaN(x) || Number.isNaN(y)) continue;
+
+            roomCoords[key] = { x, y, floor: fl, nama: name, noRuangan: code };
+            if (code) {
+              roomCoords[`${fl}::${normCode(code)}`] = roomCoords[key];
+            }
           }
         }
       } catch (_) {}
+    }
+
+    function findCoord(floor, code, name) {
+      const k1 = makeKey(floor, code, name);
+      if (roomCoords[k1]) return roomCoords[k1];
+      const k2 = `${String(floor || "").trim().toUpperCase()}::${normCode(code)}`;
+      return roomCoords[k2] || null;
     }
 
     async function loadItems() {
@@ -333,9 +361,14 @@
       stage.classList.toggle("show-all-labels", showAllLabels);
       stage.querySelectorAll(".room-pin, .room-tag").forEach(el => el.remove());
 
-      const entries = Object.entries(roomCoords).filter(([, c]) => c.floor === floor);
-      for (const [key, c] of entries) {
-        const isActive = key === activeKey;
+      const seen = new Set();
+      for (const [key, c] of Object.entries(roomCoords)) {
+        if (c.floor !== floor) continue;
+        const uniq = `${c.x.toFixed(2)}_${c.y.toFixed(2)}_${normCode(c.noRuangan)}`;
+        if (seen.has(uniq)) continue;
+        seen.add(uniq);
+
+        const isActive = key === activeKey || (activeKey && activeKey.startsWith(`${floor}::${normCode(c.noRuangan)}`));
 
         const pin = document.createElement("div");
         pin.className = `room-pin ${isActive ? "active" : ""}`;
@@ -371,18 +404,18 @@
     }
 
     function showRoomOnDenah(key, scroll = true) {
-      const c = roomCoords[key];
       const it = items.find(x => makeKey(x.floor, x.noRuangan, x.namaRuangan) === key);
-      const fl = c?.floor || it?.floor || selectedFloor;
+      const fl = it?.floor || selectedFloor;
+      const c = it ? findCoord(fl, it.noRuangan, it.namaRuangan) : roomCoords[key];
       activeRoomKey = key;
 
-      openFloorDenah(fl, key);
+      openFloorDenah(fl, c ? makeKey(fl, c.noRuangan, c.nama) : null);
 
       const nama = it?.namaRuangan || c?.nama || "";
       const kode = it?.noRuangan || c?.noRuangan || "";
       document.getElementById("denahSubtitle").textContent = c
-        ? `${nama} (${kode}) — menampilkan semua titik di ${fl}`
-        : `${nama} (${kode}) — koordinat belum ada di floor-plans.json`;
+        ? `${nama} (${kode}) — ${c.x.toFixed(1)}%, ${c.y.toFixed(1)}%`
+        : `${nama} (${kode}) — belum terkalibrasi (klik denah untuk menyalin x, y)`;
 
       const activePin = document.querySelector("#denahStage .room-pin.active");
       if (scroll && activePin) {
@@ -574,7 +607,7 @@
         const disp = String(r.disiplin || "LAINNYA").trim().toUpperCase();
         if (item && !colMeta.has(item)) colMeta.set(item, disp);
 
-        const code = norm(r.noRuangan).padStart(3, "0");
+        const code = normCode(r.noRuangan).padStart(3, "0");
         const key = `${code}::${r.namaRuangan}`;
         if (!roomMap.has(key)) roomMap.set(key, { code, name: r.namaRuangan, checks: new Map() });
         roomMap.get(key).checks.set(item, Boolean(r.done));
@@ -791,9 +824,39 @@
         e.target.classList.toggle("active-toggle", showAllLabels);
         renderAllPinsOnFloor(selectedFloor, activeRoomKey);
       });
+      document.getElementById("btnToggleCalib").addEventListener("click", e => {
+        calibMode = !calibMode;
+        e.target.classList.toggle("active-toggle", calibMode);
+        document.getElementById("denahSubtitle").textContent = calibMode
+          ? "Mode kalibrasi aktif: klik langsung pada titik ruangan di denah"
+          : "Klik titik ruangan pada denah atau pilih ruangan";
+      });
       document.querySelectorAll("#denahPanel [data-floor]").forEach(btn => {
         btn.addEventListener("click", () => openFloorDenah(btn.dataset.floor, activeRoomKey));
       });
+
+      document.getElementById("denahStage").addEventListener("click", (e) => {
+        if (!calibMode || e.target.closest(".room-pin")) return;
+        const img = document.getElementById("denahImg");
+        const rect = img.getBoundingClientRect();
+        const x = Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(1));
+        const y = Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(1));
+        if (x < 0 || x > 100 || y < 0 || y > 100) return;
+
+        const stage = document.getElementById("denahStage");
+        stage.querySelectorAll(".calib-marker").forEach(m => m.remove());
+        const cm = document.createElement("div");
+        cm.className = "calib-marker";
+        cm.style.left = `${x}%`;
+        cm.style.top = `${y}%`;
+        stage.appendChild(cm);
+
+        const snippet = `"x": ${x}, "y": ${y}`;
+        navigator.clipboard?.writeText(snippet).catch(() => {});
+        document.getElementById("denahSubtitle").textContent =
+          `${selectedFloor} — ${snippet} (tersalin ke clipboard)`;
+      });
+
       document.getElementById("btnFotos").addEventListener("click", e => { onlyWithFoto = !onlyWithFoto; e.target.classList.toggle("primary", onlyWithFoto); render(); });
       document.getElementById("btnExpandAll").addEventListener("click", () => { items.forEach(it => expandedRooms.add(makeKey(it.floor, it.noRuangan, it.namaRuangan))); render(); });
       document.getElementById("btnCollapseAll").addEventListener("click", () => { expandedRooms.clear(); render(); });
