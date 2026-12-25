@@ -25,13 +25,12 @@
   "LANTAI 3": {
     "image": "assets/denah-lt3.webp",
     "rooms": [
-      { "noRuangan": "RANAP-VIP", "nama": "RANAP VIP", "x": 13, "y": 23, "w": 18, "h": 11 },
-      { "noRuangan": "KORIDOR-STERIL", "nama": "KORIDOR STERIL IBS", "x": 44, "y": 33, "w": 17, "h": 9 },
-      { "noRuangan": "AHLI-OK", "nama": "AHLI OK", "x": 61, "y": 24, "w": 9, "h": 10 },
-      { "noRuangan": "ICU", "nama": "ICU", "x": 55, "y": 53, "w": 9, "h": 12 },
-      { "noRuangan": "PICU", "nama": "PICU (2 BED)", "x": 64, "y": 53, "w": 8, "h": 12 },
-      { "noRuangan": "NICU", "nama": "NICU (3 BED)", "x": 72, "y": 53, "w": 8, "h": 12 },
-      { "noRuangan": "HCU", "nama": "HCU (4 TT)", "x": 80, "y": 53, "w": 8, "h": 12 }
+      { "noRuangan": "LT3-01", "nama": "KORIDOR UTAMA LT. 3", "x": 20, "y": 30, "w": 16, "h": 9 },
+      { "noRuangan": "LT3-02", "nama": "R. ADMINISTRASI / KANTOR", "x": 38, "y": 28, "w": 14, "h": 11 },
+      { "noRuangan": "LT3-03", "nama": "R. RAPAT / MEETING", "x": 54, "y": 30, "w": 13, "h": 11 },
+      { "noRuangan": "LT3-04", "nama": "TOILET / JANITOR", "x": 69, "y": 34, "w": 9, "h": 10 },
+      { "noRuangan": "LT3-05", "nama": "TANGGA & LIFT", "x": 79, "y": 45, "w": 9, "h": 14 },
+      { "noRuangan": "LT3-06", "nama": "R. UTILITAS / MEP", "x": 30, "y": 50, "w": 12, "h": 11 }
     ]
   }
 }
