@@ -3,31 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Project Monitoring Dashboard — Ceklis Denah Lantai</title>
+  <title>Project Monitoring Dashboard</title>
   <style>
-    :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #0b1220;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --done: #16a34a;
-      --progress: #f59e0b;
-      --todo: #ef4444;
-      --empty: #64748b;
-      --accent: #38bdf8;
-      --check: #22c55e;
-    }
-
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      background: #0f172a;
+      color: #f8fafc;
     }
-
     header {
       display: flex;
       flex-wrap: wrap;
@@ -35,470 +19,232 @@
       align-items: center;
       justify-content: space-between;
       padding: 12px 18px;
-      background: var(--panel-2);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 40;
+      background: #0b1220;
+      border-bottom: 1px solid #334155;
     }
-    header h1 { margin: 0; font-size: 1rem; }
-    header p { margin: 2px 0 0; font-size: 0.78rem; color: var(--muted); }
-
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, button {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 11px;
-      font-size: 0.83rem;
+    .floor-tabs { display: flex; gap: 8px; }
+    button {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 6px 12px;
       cursor: pointer;
+      font-size: 0.85rem;
     }
     button.active {
-      background: var(--accent);
-      color: #052033;
-      border-color: var(--accent);
+      background: #38bdf8;
+      color: #062033;
+      border-color: #38bdf8;
       font-weight: 700;
     }
-    button.pin-mode.active {
-      background: #f59e0b;
-      color: #1f1300;
-      border-color: #fbbf24;
-    }
-
-    .layout {
+    .main {
       display: grid;
       grid-template-columns: 1.8fr 1fr;
-      gap: 16px;
-      padding: 16px 18px 28px;
+      gap: 14px;
+      padding: 14px 18px;
     }
-    @media (max-width: 1024px) { .layout { grid-template-columns: 1fr; } }
-
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
+    @media (max-width: 960px) { .main { grid-template-columns: 1fr; } }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
     }
-
     .floor-stage {
       position: relative;
       width: 100%;
       background: #020617;
-      border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 8px;
       overflow: hidden;
-      min-height: 360px;
     }
-    .floor-stage.placing-pin { cursor: crosshair; }
-    .floor-stage img { display: block; width: 100%; height: auto; user-select: none; }
-
-    .fp-hotspot {
+    .floor-stage img { display: block; width: 100%; height: auto; }
+    .hotspot {
       position: absolute;
-      border-radius: 6px;
-      border: 2px solid var(--todo);
-      background: rgba(239, 68, 68, 0.18);
-      color: #fff;
+      border: 1.5px solid rgba(148, 163, 184, 0.75);
+      background: rgba(15, 23, 42, 0.25);
+      color: #f8fafc;
       font-size: 0.68rem;
-      font-weight: 700;
+      font-weight: 600;
       display: flex;
       align-items: center;
       justify-content: center;
+      cursor: pointer;
       text-align: center;
       padding: 2px;
-      cursor: pointer;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
     }
-    .fp-hotspot.status-done { border-color: #22c55e; background: rgba(22, 163, 74, 0.22); }
-    .fp-hotspot.status-progress { border-color: #fbbf24; background: rgba(245, 158, 11, 0.24); }
-    .fp-hotspot.is-empty {
-      border: 2px dashed #cbd5e1;
-      background: repeating-linear-gradient(
-        -45deg,
-        rgba(71, 85, 105, 0.42),
-        rgba(71, 85, 105, 0.42) 6px,
-        rgba(30, 41, 59, 0.65) 6px,
-        rgba(30, 41, 59, 0.65) 12px
-      );
+    .hotspot.is-empty {
+      border-style: dashed;
+      border-color: #94a3b8;
+      background: rgba(100, 116, 139, 0.22);
     }
-
-    /* Penanda posisi saat ruangan dibuka untuk diceklis */
-    .fp-hotspot.is-inspecting {
-      outline: 3px solid var(--accent);
-      outline-offset: 2px;
-      background: rgba(56, 189, 248, 0.32) !important;
-      z-index: 20;
-      animation: inspectPulse 1.3s ease-in-out infinite;
+    .hotspot.is-open {
+      border: 3px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35);
+      z-index: 10;
     }
-    .fp-hotspot.is-checked::after {
-      content: "✓";
-      position: absolute;
-      top: -10px;
-      right: -10px;
-      width: 20px;
-      height: 20px;
-      border-radius: 999px;
-      background: var(--check);
-      color: #052e16;
-      font-size: 12px;
-      font-weight: 900;
-      display: grid;
-      place-items: center;
-      border: 2px solid #fff;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-    }
-
-    /* Pin posisi ceklis spesifik di dalam denah */
-    .check-pin {
-      position: absolute;
-      transform: translate(-50%, -100%);
-      z-index: 30;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }
-    .check-pin .bubble {
-      background: #0284c7;
-      color: #fff;
-      border: 2px solid #fff;
-      border-radius: 999px;
-      padding: 2px 7px;
-      font-size: 10px;
-      font-weight: 800;
-      white-space: nowrap;
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
-    }
-    .check-pin.checked .bubble {
-      background: #16a34a;
-    }
-    .check-pin .stem {
-      width: 3px;
-      height: 10px;
-      background: #fff;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-    }
-
-    @keyframes inspectPulse {
-      0%, 100% { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55); }
-      50% { box-shadow: 0 0 0 9px rgba(56, 189, 248, 0.08); }
-    }
-
-    .checklist-card {
-      margin-top: 12px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-    .checklist-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-    .checklist-items {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-top: 8px;
-    }
-    .check-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.84rem;
-      padding: 6px 8px;
-      border-radius: 7px;
-      background: rgba(30, 41, 59, 0.7);
-      border: 1px solid var(--border);
-    }
-
     .room-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      max-height: 580px;
+      gap: 6px;
+      max-height: 72vh;
       overflow-y: auto;
     }
-    .room-item {
+    .room-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      padding: 10px 12px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid #334155;
+      background: #0b1220;
       cursor: pointer;
+      font-size: 0.84rem;
     }
-    .room-item.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.12); }
-    .pill {
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      white-space: nowrap;
-    }
-    .pill.done { color: #4ade80; border-color: #22c55e; background: rgba(22, 163, 74, 0.15); }
-    .pill.empty { color: #cbd5e1; border-style: dashed; }
+    .room-row.active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
+    .muted { color: #94a3b8; font-size: 0.75rem; }
   </style>
 </head>
 <body>
   <header>
-    <div>
-      <h1>Project Monitoring — Ceklis Posisi di Denah</h1>
-      <p id="statusText">Memuat denah...</p>
-    </div>
-    <div class="controls">
+    <strong>Project Monitoring Dashboard</strong>
+    <div class="floor-tabs">
       <button type="button" class="floor-btn active" data-floor="LANTAI 1">Lantai 1</button>
       <button type="button" class="floor-btn" data-floor="LANTAI 2">Lantai 2</button>
       <button type="button" class="floor-btn" data-floor="LANTAI 3">Lantai 3</button>
-      <button type="button" id="pinModeBtn" class="pin-mode">Set Titik Pin Ceklis</button>
-      <button type="button" id="resetChecksBtn">Reset Ceklis</button>
     </div>
   </header>
 
-  <main class="layout">
-    <section class="panel">
+  <div class="main">
+    <section class="card">
       <div class="floor-stage" id="floorStage">
-        <img id="floorImage" src="assets/denah-lt1.webp" alt="Denah Lantai" />
+        <img id="floorImg" src="assets/denah-lt1.webp" alt="Denah Lantai" />
         <div id="hotspotLayer"></div>
-        <div id="pinLayer"></div>
       </div>
-
-      <div class="checklist-card" id="checklistCard">
-        <div class="checklist-row">
-          <strong id="activeRoomTitle">Pilih ruangan untuk membuka ceklis</strong>
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">
-            <input type="checkbox" id="roomVerifiedCheckbox" disabled />
-            <span>Tandai posisi terverifikasi</span>
-          </label>
-        </div>
-        <div id="activeRoomMeta" style="font-size:0.78rem;color:var(--muted);">
-          Saat ruangan dibuka, kotaknya akan menyala di denah dan menampilkan pin posisi ceklis.
-        </div>
-        <div class="checklist-items" id="checklistItems"></div>
-      </div>
+      <div id="infoBar" class="muted" style="margin-top:8px;">Klik ruangan untuk melihat posisinya di denah.</div>
     </section>
 
-    <aside class="panel">
-      <h3 style="margin:0 0 10px;font-size:0.95rem;">Daftar Ruangan (Klik untuk Ceklis)</h3>
+    <aside class="card">
       <div class="room-list" id="roomList"></div>
     </aside>
-  </main>
+  </div>
 
   <script>
-    const STORAGE_KEY = "pm_dashboard_checklist_v1";
-    const DEFAULT_CHECKLIST = [
-      "Posisi & batas ruang sesuai denah",
-      "Kesiapan area / utilitas dasar",
-      "Kelengkapan konsep / item pekerjaan"
-    ];
+    const API_URL = ""; // Isi URL Web App Apps Script /exec jika ingin sinkron data
 
     let floorPlans = {};
+    let recordsByRoom = new Map();
     let currentFloor = "LANTAI 1";
-    let selectedRoomCode = null;
-    let placingPinMode = false;
-    let checkState = loadCheckState();
+    let activeRoom = null;
 
-    function norm(v) { return String(v || "").trim().toUpperCase(); }
+    const norm = (v) => String(v || "").trim().toUpperCase();
 
-    function loadCheckState() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
-      catch { return {}; }
-    }
-    function saveCheckState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(checkState));
-    }
-
-    function getRoomCheck(room) {
-      const key = `${currentFloor}::${norm(room.noRuangan)}`;
-      if (!checkState[key]) {
-        checkState[key] = {
-          verified: false,
-          items: DEFAULT_CHECKLIST.map(() => false),
-          pin: { x: room.x + room.w / 2, y: room.y + room.h / 2 }
-        };
-      }
-      return checkState[key];
-    }
-
-    async function init() {
+    async function loadData() {
       const res = await fetch("./floor-plans.json?t=" + Date.now());
       floorPlans = await res.json();
-      const firstRooms = floorPlans[currentFloor]?.rooms || [];
-      if (firstRooms[0]) selectedRoomCode = firstRooms[0].noRuangan;
-      document.getElementById("statusText").textContent = "Siap — klik ruangan untuk menandai posisi ceklis di denah";
+
+      recordsByRoom = new Map();
+      if (API_URL) {
+        const apiRes = await fetch(API_URL + (API_URL.includes("?") ? "&" : "?") + "t=" + Date.now());
+        const json = await apiRes.json();
+        const rows = Array.isArray(json) ? json : (json.data || json.records || []);
+        for (const r of rows) {
+          const key = norm(r.noRuangan || r.kodeRuangan || r.roomId || r.nama);
+          if (!key) continue;
+          if (!recordsByRoom.has(key)) recordsByRoom.set(key, []);
+          recordsByRoom.get(key).push(r);
+        }
+      }
       render();
     }
 
-    function openRoomForChecklist(noRuangan) {
-      selectedRoomCode = noRuangan;
-      render();
-      const el = document.querySelector(`.fp-hotspot[data-room="${CSS.escape(norm(noRuangan))}"]`);
-      if (el) el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+    function isRoomEmpty(room) {
+      if (room.hasScope === false) return true;
+      if (!API_URL) return false;
+      const items = recordsByRoom.get(norm(room.noRuangan)) || recordsByRoom.get(norm(room.nama)) || [];
+      return items.length === 0;
+    }
+
+    function openRoom(noRuangan, scroll = true) {
+      const target = norm(noRuangan);
+      for (const [floor, plan] of Object.entries(floorPlans)) {
+        const found = (plan.rooms || []).find((r) => norm(r.noRuangan) === target);
+        if (found) {
+          currentFloor = floor;
+          activeRoom = found.noRuangan;
+          document.querySelectorAll(".floor-btn").forEach((b) => {
+            b.classList.toggle("active", b.dataset.floor === currentFloor);
+          });
+          render();
+          if (scroll) {
+            const spot = document.querySelector(`.hotspot[data-room="${CSS.escape(target)}"]`);
+            if (spot) spot.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+          }
+          return;
+        }
+      }
     }
 
     function render() {
       const plan = floorPlans[currentFloor];
       if (!plan) return;
 
-      const img = document.getElementById("floorImage");
+      const img = document.getElementById("floorImg");
       const layer = document.getElementById("hotspotLayer");
-      const pinLayer = document.getElementById("pinLayer");
       const list = document.getElementById("roomList");
 
       img.src = plan.image;
       layer.innerHTML = "";
-      pinLayer.innerHTML = "";
       list.innerHTML = "";
 
       const rooms = plan.rooms || [];
-      let selectedRoom = null;
-
       for (const room of rooms) {
         const key = norm(room.noRuangan);
-        const state = getRoomCheck(room);
-        const isSelected = key === norm(selectedRoomCode);
-        if (isSelected) selectedRoom = room;
+        const isOpen = key === norm(activeRoom);
+        const empty = isRoomEmpty(room);
 
-        const isEmpty = room.hasScope === false;
         const spot = document.createElement("div");
-        spot.className = [
-          "fp-hotspot",
-          isEmpty ? "is-empty" : "status-progress",
-          isSelected ? "is-inspecting" : "",
-          state.verified ? "is-checked" : ""
-        ].filter(Boolean).join(" ");
+        spot.className = `hotspot ${empty ? "is-empty" : ""} ${isOpen ? "is-open" : ""}`;
         spot.dataset.room = key;
         spot.style.left = `${room.x}%`;
         spot.style.top = `${room.y}%`;
         spot.style.width = `${room.w}%`;
         spot.style.height = `${room.h}%`;
         spot.textContent = room.noRuangan;
-        spot.addEventListener("click", (e) => {
-          e.stopPropagation();
-          openRoomForChecklist(room.noRuangan);
-        });
+        spot.addEventListener("click", () => openRoom(room.noRuangan, false));
         layer.appendChild(spot);
 
-        // Pin posisi ceklis muncul jika ruangan sedang dibuka ATAU sudah terverifikasi
-        if (isSelected || state.verified) {
-          const pin = document.createElement("div");
-          pin.className = `check-pin ${state.verified ? "checked" : ""}`;
-          pin.style.left = `${state.pin.x}%`;
-          pin.style.top = `${state.pin.y}%`;
-          pin.innerHTML = `
-            <div class="bubble">${state.verified ? "✓ " : "◎ "}${room.noRuangan}</div>
-            <div class="stem"></div>
-          `;
-          pinLayer.appendChild(pin);
-        }
-
         const row = document.createElement("div");
-        row.className = `room-item ${isSelected ? "active" : ""}`;
+        row.className = `room-row ${isOpen ? "active" : ""}`;
         row.innerHTML = `
           <div>
-            <div style="font-weight:700;font-size:0.85rem;">${room.nama}</div>
-            <div style="font-size:0.74rem;color:var(--muted);">${room.noRuangan} • Pin (${state.pin.x.toFixed(0)}%, ${state.pin.y.toFixed(0)}%)</div>
+            <div><strong>${room.nama}</strong></div>
+            <div class="muted">${room.noRuangan}${empty ? " • Belum ada konsep" : ""}</div>
           </div>
-          <span class="pill ${state.verified ? "done" : (isEmpty ? "empty" : "")}">
-            ${state.verified ? "Terceklis" : (isEmpty ? "Tanpa Konsep" : "Ceklis")}
-          </span>
+          <span class="muted">${isOpen ? "Dibuka" : ""}</span>
         `;
-        row.addEventListener("click", () => openRoomForChecklist(room.noRuangan));
+        row.addEventListener("click", () => openRoom(room.noRuangan, true));
         list.appendChild(row);
       }
 
-      renderChecklistPanel(selectedRoom);
+      const currentObj = rooms.find((r) => norm(r.noRuangan) === norm(activeRoom));
+      document.getElementById("infoBar").textContent = currentObj
+        ? `${currentFloor} — ${currentObj.nama} (${currentObj.noRuangan}) pada posisi ${currentObj.x}%, ${currentObj.y}%`
+        : `${currentFloor} — Klik ruangan untuk melihat posisinya di denah.`;
     }
 
-    function renderChecklistPanel(room) {
-      const title = document.getElementById("activeRoomTitle");
-      const meta = document.getElementById("activeRoomMeta");
-      const masterCb = document.getElementById("roomVerifiedCheckbox");
-      const container = document.getElementById("checklistItems");
-      container.innerHTML = "";
-
-      if (!room) {
-        title.textContent = "Pilih ruangan untuk membuka ceklis";
-        masterCb.disabled = true;
-        masterCb.checked = false;
-        return;
-      }
-
-      const state = getRoomCheck(room);
-      title.textContent = `Ceklis: ${room.nama} (${room.noRuangan})`;
-      meta.textContent = `Posisi pin di denah: X ${state.pin.x.toFixed(1)}%, Y ${state.pin.y.toFixed(1)}% — aktifkan "Set Titik Pin Ceklis" lalu klik denah untuk memindahkan posisi.`;
-
-      masterCb.disabled = false;
-      masterCb.checked = state.verified;
-      masterCb.onchange = () => {
-        state.verified = masterCb.checked;
-        saveCheckState();
-        render();
-      };
-
-      DEFAULT_CHECKLIST.forEach((label, idx) => {
-        const div = document.createElement("label");
-        div.className = "check-item";
-        div.innerHTML = `<input type="checkbox" ${state.items[idx] ? "checked" : ""} /> <span>${label}</span>`;
-        const cb = div.querySelector("input");
-        cb.onchange = () => {
-          state.items[idx] = cb.checked;
-          if (state.items.every(Boolean)) state.verified = true;
-          saveCheckState();
-          render();
-        };
-        container.appendChild(div);
-      });
-    }
-
-    document.querySelectorAll(".floor-btn").forEach(btn => {
+    document.querySelectorAll(".floor-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".floor-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".floor-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         currentFloor = btn.dataset.floor;
-        const rooms = floorPlans[currentFloor]?.rooms || [];
-        selectedRoomCode = rooms[0]?.noRuangan || null;
+        activeRoom = null;
         render();
       });
     });
 
-    const pinModeBtn = document.getElementById("pinModeBtn");
-    const stage = document.getElementById("floorStage");
-    pinModeBtn.addEventListener("click", () => {
-      placingPinMode = !placingPinMode;
-      pinModeBtn.classList.toggle("active", placingPinMode);
-      stage.classList.toggle("placing-pin", placingPinMode);
-    });
-
-    stage.addEventListener("click", (e) => {
-      if (!placingPinMode || !selectedRoomCode) return;
-      const room = (floorPlans[currentFloor]?.rooms || []).find(r => norm(r.noRuangan) === norm(selectedRoomCode));
-      if (!room) return;
-      const rect = stage.getBoundingClientRect();
-      const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-      const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-      const state = getRoomCheck(room);
-      state.pin = { x, y };
-      saveCheckState();
-      placingPinMode = false;
-      pinModeBtn.classList.remove("active");
-      stage.classList.remove("placing-pin");
-      render();
-    });
-
-    document.getElementById("resetChecksBtn").addEventListener("click", () => {
-      checkState = {};
-      saveCheckState();
-      render();
-    });
-
-    init();
+    loadData();
   </script>
 </body>
 </html>
