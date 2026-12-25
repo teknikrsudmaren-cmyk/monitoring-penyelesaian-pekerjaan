@@ -528,7 +528,7 @@
 
     function buildMatrixByFloor(floor) {
       const floorRows = items.filter(it => it.floor === floor);
-      const colMeta = new Map(); // item -> disiplin
+      const colMeta = new Map();
       const roomMap = new Map();
 
       for (const r of floorRows) {
@@ -584,7 +584,6 @@
         const { floorRows, itemCols, rooms } = buildMatrixByFloor(fl);
         if (!floorRows.length) return "";
 
-        // Kelompokkan header disiplin (seperti ARSITEKTUR / MEP di Excel)
         const groups = [];
         for (const [item, disp] of itemCols) {
           const last = groups[groups.length - 1];
@@ -592,29 +591,41 @@
           else groups.push({ disp, items: [item] });
         }
 
-        const groupTh = groups.map(g => `<th colspan="${g.items.length}" class="grp">${escapeHtml(g.disp)}</th>`).join("");
-        const itemTh = itemCols.map(([it]) => `<th class="sub">${escapeHtml(it)}</th>`).join("");
+        const groupTh = groups
+          .map(g => `<th colspan="${g.items.length}" class="grp">${escapeHtml(g.disp)}</th>`)
+          .join("");
+
+        const itemTh = itemCols
+          .map(([it]) => `<th class="sub">${escapeHtml(it)}</th>`)
+          .join("");
 
         const rowsHtml = rooms.map((rm, rIdx) => {
           const cells = itemCols.map(([it]) => {
             const done = rm.checks.get(it);
             return done ? `<td class="chk done">√</td>` : `<td class="chk"></td>`;
           }).join("");
-          return `<tr class="${rIdx % 2 === 1 ? "zebra" : ""}"><td class="no">${escapeHtml(rm.code)}</td><td class="room">${escapeHtml(rm.name)}</td>${cells}</tr>`;
+          return `
+            <tr class="${rIdx % 2 === 1 ? "zebra" : ""}">
+              <td class="no">${escapeHtml(rm.code)}</td>
+              <td class="room">${escapeHtml(rm.name)}</td>
+              ${cells}
+            </tr>
+          `;
         }).join("");
 
         return `
           <div class="page ${idx > 0 ? "break" : ""}">
             <div class="title">MONITORING PENYELESAIAN PEKERJAAN</div>
             <table>
+              <colgroup>
+                <col class="col-no" />
+                <col class="col-room" />
+                ${itemCols.map(() => `<col />`).join("")}
+              </colgroup>
               <thead>
                 <tr>
-                  <th rowspan="2" class="floor-banner">${escapeHtml(fl)}</th>
-                  <th rowspan="2" class="floor-banner"></th>
+                  <th colspan="2" class="floor-banner">${escapeHtml(fl)}</th>
                   ${groupTh}
-                </tr>
-                <tr>
-                  ${itemTh}
                 </tr>
                 <tr>
                   <th class="meta-h">NO</th>
@@ -649,9 +660,10 @@
       text-align: center; padding: 6px 8px; border: 1px solid #0f3561;
     }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    col.col-no { width: 42px; }
+    col.col-room { width: 165px; }
     th, td { border: 1px solid #94a3b8; padding: 3px 4px; font-size: 6.5pt; overflow: hidden; text-overflow: ellipsis; }
-    th.floor-banner { background: #fce4d6; color: #0f172a; font-size: 8pt; font-weight: 700; width: 42px; }
-    th.floor-banner + th.floor-banner { width: 150px; }
+    th.floor-banner { background: #fce4d6; color: #0f172a; font-size: 8pt; font-weight: 700; text-align: left; padding-left: 8px; }
     th.grp { background: #e2e8f0; color: #0f172a; font-weight: 700; text-align: center; }
     th.sub { background: #f8fafc; color: #0f172a; font-weight: 700; text-align: center; white-space: normal; line-height: 1.1; }
     th.meta-h { background: #dbeafe; color: #0f3561; font-weight: 700; text-align: center; }
