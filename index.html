@@ -54,15 +54,10 @@
     }
     .btn.primary { background: #2563eb; border-color: #2563eb; }
     .btn.excel { background: #16a34a; border-color: #16a34a; }
-    .btn.light {
-      background: #fff;
-      color: var(--ink);
-      border-color: var(--line);
-    }
+    .btn.light { background: #fff; color: var(--ink); border-color: var(--line); }
 
     .container { max-width: 1380px; margin: 0 auto; padding: 14px 18px 40px; }
 
-    /* Kartu Lantai */
     .floor-cards {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -90,7 +85,6 @@
     .bar { height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .bar > i { display: block; height: 100%; background: #16a34a; }
 
-    /* Panel Denah (polos tanpa area ditandai; hanya marker posisi saat ruangan dibuka) */
     .denah-panel {
       display: none;
       background: var(--card);
@@ -145,7 +139,6 @@
       z-index: 11;
     }
 
-    /* Filter */
     .filters {
       display: flex;
       flex-wrap: wrap;
@@ -162,7 +155,6 @@
     }
     .filters input { flex: 1 1 260px; }
 
-    /* Accordion Lantai & Ruangan */
     .floor-section {
       background: var(--card);
       border: 1px solid var(--line);
@@ -181,7 +173,6 @@
       gap: 8px;
     }
     .floor-actions { display: flex; gap: 6px; }
-
     .room-block { border-top: 1px solid var(--line); }
     .room-header {
       padding: 10px 14px;
@@ -208,7 +199,6 @@
     }
     .status-badge.done { background: var(--green-bg); color: var(--green-fg); }
     .status-badge.pending { background: var(--amber-bg); color: var(--amber-fg); }
-
     .inp-inline {
       width: 100%;
       min-width: 110px;
@@ -248,7 +238,6 @@
       display: none;
     }
   </style>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -265,13 +254,12 @@
 
   <main class="container">
     <div id="notice" class="notice"></div>
-
     <section class="floor-cards" id="floorCards"></section>
 
     <section class="denah-panel" id="denahPanel">
       <div class="denah-top">
         <div>
-          <strong id="denahTitle">Denah Lantai 1</strong>
+          <strong id="denahTitle">Denah LANTAI 1</strong>
           <span id="denahSubtitle" style="margin-left:8px;font-size:0.82rem;color:var(--muted);">Pilih ruangan untuk melihat posisinya</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -283,4 +271,427 @@
       </div>
       <div class="denah-stage" id="denahStage">
         <img id="denahImg" src="assets/denah-lt1.webp" alt="Denah Lantai" />
-        <div id="posMarker" class="pos-
+        <div id="posMarker" class="pos-marker" style="display:none;"></div>
+        <div id="posLabel" class="pos-label" style="display:none;"></div>
+      </div>
+    </section>
+
+    <section class="filters">
+      <input id="searchInput" type="search" placeholder="Cari ruangan, lantai, disiplin, item, atau catatan" />
+      <select id="filterFloor">
+        <option value="ALL">Semua Lantai</option>
+        <option value="LANTAI 1">LANTAI 1</option>
+        <option value="LANTAI 2">LANTAI 2</option>
+        <option value="LANTAI 3">LANTAI 3</option>
+      </select>
+      <select id="filterRoom">
+        <option value="ALL">Semua Ruangan</option>
+      </select>
+      <select id="filterDisiplin">
+        <option value="ALL">Semua Disiplin</option>
+        <option value="ARSITEKTUR">ARSITEKTUR</option>
+        <option value="MEP">MEP</option>
+      </select>
+      <select id="filterStatus">
+        <option value="ALL">Semua Status</option>
+        <option value="Selesai">Selesai</option>
+        <option value="Belum">Belum</option>
+      </select>
+    </section>
+
+    <section id="sections"></section>
+  </main>
+
+  <input type="file" id="fotoInput" accept="image/*" style="display:none;" />
+
+  <script>
+    const API_URL = ""; // Isi URL Web App Apps Script /exec jika ingin sinkron real-time
+    const FLOORS = ["LANTAI 1", "LANTAI 2", "LANTAI 3"];
+    const FLOOR_IMAGES = {
+      "LANTAI 1": "assets/denah-lt1.webp",
+      "LANTAI 2": "assets/denah-lt2.webp",
+      "LANTAI 3": "assets/denah-lt3.webp"
+    };
+
+    const SAMPLE_ITEMS = [
+      { id: "CHK-0001", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. DINDING", done: true, catatan: "", foto: "" },
+      { id: "CHK-0002", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. LANTAI", done: true, catatan: "", foto: "" },
+      { id: "CHK-0003", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "PLAFON", done: true, catatan: "", foto: "" },
+      { id: "CHK-0004", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "SANITAIR", done: true, catatan: "", foto: "" },
+      { id: "CHK-0005", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "PINTU", done: false, catatan: "", foto: "" },
+      { id: "CHK-0006", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "ACCESSORIES PINTU", done: false, catatan: "", foto: "" },
+      { id: "CHK-0007", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "LAMPU", done: false, catatan: "", foto: "" }
+    ];
+
+    let roomCoords = {};
+    let items = SAMPLE_ITEMS.map((x) => ({ ...x }));
+    let selectedFloor = "LANTAI 1";
+    let activeRoomKey = null;
+    let expandedRooms = new Set(["LANTAI 1::001"]);
+    let pendingFotoItemId = null;
+    let onlyWithFoto = false;
+
+    const norm = (v) => String(v || "").trim().toUpperCase().replace(/^#/, "");
+    const makeKey = (floor, code, name) =>
+      `${String(floor || "").trim().toUpperCase()}::${norm(code) || String(name || "").trim().toUpperCase()}`;
+
+    function setNotice(msg) {
+      const el = document.getElementById("notice");
+      if (!el) return;
+      el.textContent = msg || "";
+      el.style.display = msg ? "block" : "none";
+    }
+
+    async function loadFloorPlans() {
+      roomCoords = {};
+      try {
+        const res = await fetch("./floor-plans.json?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        for (const floor of FLOORS) {
+          const plan = json[floor];
+          if (plan?.image) FLOOR_IMAGES[floor] = plan.image;
+          for (const r of (plan?.rooms || [])) {
+            const key = makeKey(floor, r.noRuangan, r.nama);
+            const cx = Number(r.x ?? 50) + Number(r.w ?? 0) / 2;
+            const cy = Number(r.y ?? 50) + Number(r.h ?? 0) / 2;
+            roomCoords[key] = { x: cx, y: cy, floor, nama: r.nama, noRuangan: r.noRuangan };
+          }
+        }
+      } catch (_) {}
+    }
+
+    async function loadItems() {
+      if (!API_URL) {
+        setNotice("Mode contoh aktif (API_URL kosong). Isi API_URL dengan URL Apps Script /exec untuk data real-time.");
+        return;
+      }
+      try {
+        const res = await fetch(API_URL + (API_URL.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const json = await res.json();
+        const rows = Array.isArray(json) ? json : (json.data || json.records || []);
+        if (!rows.length) {
+          setNotice("Data Apps Script kosong; menampilkan data contoh.");
+          return;
+        }
+        items = rows.map((r, idx) => ({
+          id: r.ID || r.id || `CHK-${idx + 1}`,
+          floor: String(r.Lantai || r.lantai || "LANTAI 1").trim().toUpperCase(),
+          noRuangan: String(r["No. Ruangan"] || r.noRuangan || "#001").trim(),
+          namaRuangan: String(r["Nama Ruangan"] || r.namaRuangan || "RUANGAN").trim(),
+          disiplin: String(r.Disiplin || r.disiplin || "ARSITEKTUR").trim().toUpperCase(),
+          item: String(r["Item Pekerjaan"] || r.item || "").trim(),
+          done: String(r.Status || r.status || "").trim().toLowerCase() === "selesai",
+          catatan: String(r.Catatan || r.catatan || "").trim(),
+          foto: ""
+        }));
+        setNotice("");
+      } catch (err) {
+        setNotice("Gagal memuat API (" + err.message + "); menampilkan data contoh.");
+      }
+    }
+
+    function showRoomOnDenah(key, scroll = true) {
+      const coord = roomCoords[key];
+      const roomItem = items.find((it) => makeKey(it.floor, it.noRuangan, it.namaRuangan) === key);
+      const floor = coord?.floor || roomItem?.floor || selectedFloor;
+      selectedFloor = floor;
+      activeRoomKey = key;
+
+      const panel = document.getElementById("denahPanel");
+      panel.classList.add("open");
+      document.getElementById("denahImg").src = FLOOR_IMAGES[floor] || FLOOR_IMAGES["LANTAI 1"];
+      document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+
+      const marker = document.getElementById("posMarker");
+      const label = document.getElementById("posLabel");
+      const nama = roomItem?.namaRuangan || coord?.nama || "";
+      const kode = roomItem?.noRuangan || coord?.noRuangan || "";
+
+      if (coord) {
+        marker.style.display = "block";
+        marker.style.left = `${coord.x}%`;
+        marker.style.top = `${coord.y}%`;
+        label.style.display = "block";
+        label.style.left = `${coord.x}%`;
+        label.style.top = `${coord.y}%`;
+        label.textContent = `${nama} (${kode})`;
+        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — ${coord.x.toFixed(0)}%, ${coord.y.toFixed(0)}%`;
+        if (scroll) marker.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      } else {
+        marker.style.display = "none";
+        label.style.display = "none";
+        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — koordinat belum ada di floor-plans.json`;
+      }
+      render();
+    }
+
+    function renderFloorCards() {
+      const wrap = document.getElementById("floorCards");
+      wrap.innerHTML = "";
+      for (const floor of FLOORS) {
+        const fItems = items.filter((i) => i.floor === floor);
+        const roomSet = new Set(fItems.map((i) => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
+        const doneCount = fItems.filter((i) => i.done).length;
+        const pct = fItems.length ? Math.round((doneCount / fItems.length) * 100) : 0;
+
+        const card = document.createElement("div");
+        card.className = `floor-card ${selectedFloor === floor ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="floor-head">
+            <strong>${floor}</strong>
+            <span class="pct-pill">${pct}%</span>
+          </div>
+          <div class="room-meta">${roomSet.size} ruangan • ${doneCount} / ${fItems.length} selesai</div>
+          <div class="bar"><i style="width:${pct}%"></i></div>
+        `;
+        card.addEventListener("click", () => {
+          selectedFloor = floor;
+          document.getElementById("filterFloor").value = floor;
+          document.getElementById("denahPanel").classList.add("open");
+          document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
+          document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+          render();
+        });
+        wrap.appendChild(card);
+      }
+    }
+
+    function renderRoomFilterOptions() {
+      const sel = document.getElementById("filterRoom");
+      const current = sel.value;
+      const seen = new Map();
+      for (const it of items) {
+        const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
+        if (!seen.has(k)) seen.set(k, `${it.namaRuangan} (${it.noRuangan})`);
+      }
+      sel.innerHTML = `<option value="ALL">Semua Ruangan</option>` +
+        Array.from(seen.entries()).map(([k, lbl]) => `<option value="${k}">${lbl}</option>`).join("");
+      sel.value = seen.has(current) ? current : "ALL";
+    }
+
+    function render() {
+      renderFloorCards();
+      renderRoomFilterOptions();
+
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const fFloor = document.getElementById("filterFloor").value;
+      const fRoom = document.getElementById("filterRoom").value;
+      const fDisp = document.getElementById("filterDisiplin").value;
+      const fStat = document.getElementById("filterStatus").value;
+
+      const wrap = document.getElementById("sections");
+      wrap.innerHTML = "";
+
+      for (const floor of FLOORS) {
+        if (fFloor !== "ALL" && fFloor !== floor) continue;
+
+        const floorItems = items.filter((it) => {
+          if (it.floor !== floor) return false;
+          const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
+          if (fRoom !== "ALL" && k !== fRoom) return false;
+          if (fDisp !== "ALL" && it.disiplin !== fDisp) return false;
+          if (fStat === "Selesai" && !it.done) return false;
+          if (fStat === "Belum" && it.done) return false;
+          if (onlyWithFoto && !it.foto) return false;
+          if (q) {
+            const hay = `${it.floor} ${it.noRuangan} ${it.namaRuangan} ${it.disiplin} ${it.item} ${it.catatan}`.toLowerCase();
+            return hay.includes(q);
+          }
+          return true;
+        });
+
+        const roomMap = new Map();
+        for (const it of floorItems) {
+          const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
+          if (!roomMap.has(k)) roomMap.set(k, { key: k, code: it.noRuangan, name: it.namaRuangan, rows: [] });
+          roomMap.get(k).rows.push(it);
+        }
+
+        const fDone = floorItems.filter((i) => i.done).length;
+        const fPct = floorItems.length ? Math.round((fDone / floorItems.length) * 100) : 0;
+
+        const sec = document.createElement("section");
+        sec.className = "floor-section";
+        sec.innerHTML = `
+          <div class="floor-banner">
+            <div>
+              <strong>${floor}</strong>
+              <div class="room-meta" style="color:#cbd5e1;">${roomMap.size} ruangan • ${fDone} / ${floorItems.length} selesai (${fPct}%)</div>
+            </div>
+            <div class="floor-actions">
+              <button type="button" class="btn light floor-expand">Buka Semua Ruang</button>
+              <button type="button" class="btn light floor-collapse">Kecilkan Semua Ruang</button>
+              <button type="button" class="btn light floor-denah">Denah Lantai</button>
+            </div>
+          </div>
+        `;
+
+        sec.querySelector(".floor-expand").addEventListener("click", () => {
+          roomMap.forEach((_, k) => expandedRooms.add(k));
+          render();
+        });
+        sec.querySelector(".floor-collapse").addEventListener("click", () => {
+          roomMap.forEach((_, k) => expandedRooms.delete(k));
+          render();
+        });
+        sec.querySelector(".floor-denah").addEventListener("click", () => {
+          selectedFloor = floor;
+          document.getElementById("denahPanel").classList.add("open");
+          document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
+          document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+        });
+
+        for (const rm of roomMap.values()) {
+          const isOpen = expandedRooms.has(rm.key);
+          const rDone = rm.rows.filter((x) => x.done).length;
+          const rPct = rm.rows.length ? Math.round((rDone / rm.rows.length) * 100) : 0;
+
+          const block = document.createElement("div");
+          block.className = "room-block";
+          block.innerHTML = `
+            <div class="room-header ${rm.key === activeRoomKey ? "active-room" : ""}">
+              <div>
+                <strong>${rm.name}</strong>
+                <div class="room-meta">No. ${rm.code}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="room-meta">${rDone} / ${rm.rows.length} selesai</span>
+                <span class="pct-pill">${rPct}%</span>
+                <button type="button" class="btn-foto toggle-btn">${isOpen ? "Kecilkan" : "Buka"}</button>
+              </div>
+            </div>
+          `;
+
+          block.querySelector(".room-header").addEventListener("click", () => {
+            if (expandedRooms.has(rm.key)) expandedRooms.delete(rm.key);
+            else expandedRooms.add(rm.key);
+            showRoomOnDenah(rm.key, true);
+          });
+
+          if (isOpen) {
+            const tbl = document.createElement("table");
+            tbl.innerHTML = `
+              <thead>
+                <tr>
+                  <th style="width:44px;">Cek</th>
+                  <th>Disiplin</th>
+                  <th>Item Pekerjaan</th>
+                  <th>Status</th>
+                  <th>Catatan</th>
+                  <th>Foto Lapangan</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            `;
+            const tbody = tbl.querySelector("tbody");
+            for (const row of rm.rows) {
+              const tr = document.createElement("tr");
+              tr.innerHTML = `
+                <td><input type="checkbox" ${row.done ? "checked" : ""} /></td>
+                <td>${row.disiplin}</td>
+                <td>${row.item}</td>
+                <td><span class="status-badge ${row.done ? "done" : "pending"}">${row.done ? "Selesai" : "Belum"}</span></td>
+                <td><input class="inp-inline" type="text" placeholder="Catatan" value="${row.catatan}" /></td>
+                <td>
+                  ${row.foto ? `<img class="thumb" src="${row.foto}" alt="Foto" />` : ""}
+                  <button type="button" class="btn-foto">${row.foto ? "Ganti Foto" : "+ Foto"}</button>
+                </td>
+              `;
+              tr.querySelector('input[type="checkbox"]').addEventListener("change", (e) => {
+                row.done = e.target.checked;
+                render();
+              });
+              tr.querySelector('input[type="text"]').addEventListener("change", (e) => {
+                row.catatan = e.target.value;
+              });
+              tr.querySelector(".btn-foto").addEventListener("click", () => {
+                pendingFotoItemId = row.id;
+                document.getElementById("fotoInput").click();
+              });
+              tbody.appendChild(tr);
+            }
+            block.appendChild(tbl);
+          }
+          sec.appendChild(block);
+        }
+        wrap.appendChild(sec);
+      }
+    }
+
+    document.getElementById("fotoInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !pendingFotoItemId) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const target = items.find((i) => i.id === pendingFotoItemId);
+        if (target) target.foto = reader.result;
+        pendingFotoItemId = null;
+        e.target.value = "";
+        render();
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("btnFotos").addEventListener("click", (e) => {
+      onlyWithFoto = !onlyWithFoto;
+      e.currentTarget.classList.toggle("primary", onlyWithFoto);
+      render();
+    });
+    document.getElementById("btnDenah").addEventListener("click", () => {
+      const panel = document.getElementById("denahPanel");
+      panel.classList.toggle("open");
+      document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
+    });
+    document.getElementById("btnCloseDenah").addEventListener("click", () => {
+      document.getElementById("denahPanel").classList.remove("open");
+    });
+    document.querySelectorAll("#denahPanel [data-floor]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedFloor = btn.dataset.floor;
+        document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
+        document.getElementById("denahTitle").textContent = `Denah ${selectedFloor}`;
+        document.getElementById("posMarker").style.display = "none";
+        document.getElementById("posLabel").style.display = "none";
+      });
+    });
+
+    document.getElementById("btnExpandAll").addEventListener("click", () => {
+      items.forEach((i) => expandedRooms.add(makeKey(i.floor, i.noRuangan, i.namaRuangan)));
+      render();
+    });
+    document.getElementById("btnCollapseAll").addEventListener("click", () => {
+      expandedRooms.clear();
+      render();
+    });
+    document.getElementById("btnRefresh").addEventListener("click", async () => {
+      await loadFloorPlans();
+      await loadItems();
+      render();
+    });
+    document.getElementById("btnExport").addEventListener("click", () => {
+      const headers = ["Lantai", "No. Ruangan", "Nama Ruangan", "Disiplin", "Item Pekerjaan", "Status", "Catatan"];
+      const csv = [
+        headers,
+        ...items.map((i) => [i.floor, i.noRuangan, i.namaRuangan, i.disiplin, i.item, i.done ? "Selesai" : "Belum", i.catatan])
+      ].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = "monitoring-checklist.csv";
+      a.click();
+    });
+    ["searchInput", "filterFloor", "filterRoom", "filterDisiplin", "filterStatus"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", render);
+      document.getElementById(id).addEventListener("change", render);
+    });
+
+    render();
+    (async function init() {
+      await loadFloorPlans();
+      await loadItems();
+      render();
+    })();
+  </script>
+</body>
+</html>
