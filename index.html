@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
-  <title>Project Monitoring Dashboard — Full</title>
+  <title>Project Monitoring Dashboard</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -104,6 +104,7 @@
     .bar { height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .bar > i { display: block; height: 100%; background: #16a34a; }
 
+    /* Fitur Denah Lantai */
     .denah-panel {
       display: none;
       background: var(--card);
@@ -352,9 +353,7 @@
   <input type="file" id="fotoInput" accept="image/*" style="display:none;" />
 
   <script>
-    // 1. Isi URL Google Apps Script Web App (/exec) dari Code.gs di bawah
     const API_URL = "";
-    // 2. Opsional: JSON hasil export Checklist_Detail di repo untuk fallback cepat
     const DATA_JSON_URL = "./data.json";
     const DRAFT_KEY = "monitoring_draft_v1";
 
@@ -527,8 +526,8 @@
 
       items = SAMPLE_ITEMS.map((x) => ({ ...x }));
       applyDraftsToItems();
-      setNotice("Menampilkan data contoh (1 ruangan). Deploy Code.gs ke API_URL atau unggah data.json untuk 272 ruangan.");
-      setSyncStatus("Sumber: SAMPLE_ITEMS (offline/belum terhubung)");
+      setNotice("Menampilkan data contoh. Isi API_URL atau unggah data.json untuk 272 ruangan.");
+      setSyncStatus("Sumber: SAMPLE_ITEMS");
     }
 
     function showRoomOnDenah(key, scroll = true) {
@@ -600,3 +599,296 @@
           document.getElementById("filterFloor").value = floor;
           document.getElementById("denahPanel").classList.add("open");
           document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
+          document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+          render();
+        });
+        wrap.appendChild(card);
+      }
+    }
+
+    function renderFilterOptions() {
+      const selRoom = document.getElementById("filterRoom");
+      const curRoom = selRoom.value;
+      const seenRooms = new Map();
+      for (const it of items) {
+        const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
+        if (!seenRooms.has(k)) seenRooms.set(k, `${it.floor} — ${it.namaRuangan} (${it.noRuangan})`);
+      }
+      selRoom.innerHTML = `<option value="ALL">Semua Ruangan</option>` +
+        Array.from(seenRooms.entries())
+          .sort((a, b) => a[1].localeCompare(b[1]))
+          .map(([k, lbl]) => `<option value="${escapeHtml(k)}">${escapeHtml(lbl)}</option>`)
+          .join("");
+      selRoom.value = seenRooms.has(curRoom) ? curRoom : "ALL";
+
+      const selDisp = document.getElementById("filterDisiplin");
+      const curDisp = selDisp.value;
+      const disiplins = Array.from(new Set(items.map((i) => i.disiplin).filter(Boolean))).sort();
+      selDisp.innerHTML = `<option value="ALL">Semua Disiplin</option>` +
+        disiplins.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
+      selDisp.value = disiplins.includes(curDisp) ? curDisp : "ALL";
+    }
+
+    function render() {
+      renderKpi();
+      renderFloorCards();
+      renderFilterOptions();
+
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const fFloor = document.getElementById("filterFloor").value;
+      const fRoom = document.getElementById("filterRoom").value;
+      const fDisp = document.getElementById("filterDisiplin").value;
+      const fStat = document.getElementById("filterStatus").value;
+
+      const wrap = document.getElementById("sections");
+      wrap.innerHTML = "";
+
+      for (const floor of FLOORS) {
+        if (fFloor !== "ALL" && fFloor !== floor) continue;
+
+        const floorItems = items.filter((it) => {
+          if (it.floor !== floor) return false;
+          const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
+          if (fRoom !== "ALL" && k !== fRoom) return false;
+          if (fDisp !== "ALL" && it.disiplin !== fDisp) return false;
+          if (fStat === "Selesai" && !it.done) return false;
+          if (fStat === "Belum" && it.done) return false;
+          if (onlyWithFoto && !it.foto) return false;
+          if (q) {
+            const hay = `${it.floor} ${it.noRuangan} ${it.namaRuangan} ${it.disiplin} ${it.item} ${it.catatan}`.toLowerCase();
+            return hay.includes(q);
+          }
+          return true;
+        });
+
+        const roomMap = new Map();
+        for (const it of floorItems) {
+          const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
+          if (!roomMap.has(k)) roomMap.set(k, { key: k, code: it.noRuangan, name: it.namaRuangan, rows: [] });
+          roomMap.get(k).rows.push(it);
+        }
+
+        const fDone = floorItems.filter((i) => i.done).length;
+        const fPct = floorItems.length ? Math.round((fDone / floorItems.length) * 100) : 0;
+
+        const sec = document.createElement("section");
+        sec.className = "floor-section";
+        sec.innerHTML = `
+          <div class="floor-banner">
+            <div>
+              <strong>${floor}</strong>
+              <div class="room-meta" style="color:#cbd5e1;">${roomMap.size} ruangan • ${fDone} / ${floorItems.length} selesai (${fPct}%)</div>
+            </div>
+            <div class="floor-actions">
+              <button type="button" class="btn light floor-expand">Buka Semua Ruang</button>
+              <button type="button" class="btn light floor-collapse">Kecilkan Semua Ruang</button>
+              <button type="button" class="btn light floor-denah">Denah Lantai</button>
+            </div>
+          </div>
+        `;
+
+        sec.querySelector(".floor-expand").addEventListener("click", () => {
+          roomMap.forEach((_, k) => expandedRooms.add(k));
+          render();
+        });
+        sec.querySelector(".floor-collapse").addEventListener("click", () => {
+          roomMap.forEach((_, k) => expandedRooms.delete(k));
+          render();
+        });
+        sec.querySelector(".floor-denah").addEventListener("click", () => {
+          selectedFloor = floor;
+          document.getElementById("denahPanel").classList.add("open");
+          document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
+          document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+        });
+
+        for (const rm of roomMap.values()) {
+          const isOpen = expandedRooms.has(rm.key);
+          const rDone = rm.rows.filter((x) => x.done).length;
+          const rPct = rm.rows.length ? Math.round((rDone / rm.rows.length) * 100) : 0;
+
+          const block = document.createElement("div");
+          block.className = "room-block";
+          block.innerHTML = `
+            <div class="room-header ${rm.key === activeRoomKey ? "active-room" : ""}">
+              <div>
+                <strong>${escapeHtml(rm.name)}</strong>
+                <div class="room-meta">No. ${escapeHtml(rm.code)}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="room-meta">${rDone} / ${rm.rows.length} selesai</span>
+                <span class="pct-pill">${rPct}%</span>
+                <button type="button" class="btn-foto toggle-btn">${isOpen ? "Kecilkan" : "Buka"}</button>
+              </div>
+            </div>
+          `;
+
+          block.querySelector(".room-header").addEventListener("click", () => {
+            if (expandedRooms.has(rm.key)) expandedRooms.delete(rm.key);
+            else expandedRooms.add(rm.key);
+            showRoomOnDenah(rm.key, false);
+          });
+
+          if (isOpen) {
+            const tWrap = document.createElement("div");
+            tWrap.className = "table-wrap";
+            const tbl = document.createElement("table");
+            tbl.innerHTML = `
+              <thead>
+                <tr>
+                  <th style="width:44px;">Cek</th>
+                  <th>Disiplin</th>
+                  <th>Item Pekerjaan</th>
+                  <th>Status</th>
+                  <th>Tgl Selesai</th>
+                  <th>Catatan</th>
+                  <th>Foto Lapangan</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            `;
+            const tbody = tbl.querySelector("tbody");
+            for (const row of rm.rows) {
+              const tr = document.createElement("tr");
+              tr.innerHTML = `
+                <td><input type="checkbox" ${row.done ? "checked" : ""} /></td>
+                <td>${escapeHtml(row.disiplin)}</td>
+                <td>${escapeHtml(row.item)}</td>
+                <td><span class="status-badge ${row.done ? "done" : "pending"}">${row.done ? "Selesai" : "Belum"}</span></td>
+                <td>${escapeHtml(row.tanggalSelesai || "-")}</td>
+                <td><input class="inp-inline" type="text" placeholder="Catatan" value="${escapeHtml(row.catatan)}" /></td>
+                <td>
+                  ${row.foto ? `<img class="thumb" src="${escapeHtml(row.foto)}" alt="Foto" />` : ""}
+                  <button type="button" class="btn-foto">${row.foto ? "Ganti Foto" : "+ Foto"}</button>
+                </td>
+              `;
+              tr.querySelector('input[type="checkbox"]').addEventListener("change", (e) => {
+                row.done = e.target.checked;
+                if (row.done && !row.tanggalSelesai) {
+                  row.tanggalSelesai = new Date().toISOString().slice(0, 10);
+                }
+                saveDraft(row);
+                render();
+              });
+              tr.querySelector('input[type="text"]').addEventListener("change", (e) => {
+                row.catatan = e.target.value;
+                saveDraft(row);
+              });
+              tr.querySelector(".btn-foto").addEventListener("click", () => {
+                pendingFotoItemId = row.id;
+                document.getElementById("fotoInput").click();
+              });
+              tbody.appendChild(tr);
+            }
+            tWrap.appendChild(tbl);
+            block.appendChild(tWrap);
+          }
+          sec.appendChild(block);
+        }
+        wrap.appendChild(sec);
+      }
+    }
+
+    function compressImageToDataUrl(file, maxW = 1024, quality = 0.75) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / (img.width || maxW));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("fotoInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !pendingFotoItemId) return;
+      const dataUrl = await compressImageToDataUrl(file);
+      const target = items.find((i) => i.id === pendingFotoItemId);
+      if (target) {
+        target.foto = dataUrl;
+        saveDraft(target);
+      }
+      pendingFotoItemId = null;
+      e.target.value = "";
+      render();
+    });
+
+    document.getElementById("btnFotos").addEventListener("click", (e) => {
+      onlyWithFoto = !onlyWithFoto;
+      e.currentTarget.classList.toggle("primary", onlyWithFoto);
+      render();
+    });
+    document.getElementById("btnDenah").addEventListener("click", () => {
+      const panel = document.getElementById("denahPanel");
+      panel.classList.toggle("open");
+      document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
+    });
+    document.getElementById("btnCloseDenah").addEventListener("click", () => {
+      document.getElementById("denahPanel").classList.remove("open");
+    });
+    document.querySelectorAll("#denahPanel [data-floor]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedFloor = btn.dataset.floor;
+        document.getElementById("denahImg").src = FLOOR_IMAGES[selectedFloor];
+        document.getElementById("denahTitle").textContent = `Denah ${selectedFloor}`;
+        document.getElementById("posMarker").style.display = "none";
+        document.getElementById("posLabel").style.display = "none";
+      });
+    });
+
+    document.getElementById("btnExpandAll").addEventListener("click", () => {
+      items.forEach((i) => expandedRooms.add(makeKey(i.floor, i.noRuangan, i.namaRuangan)));
+      render();
+    });
+    document.getElementById("btnCollapseAll").addEventListener("click", () => {
+      expandedRooms.clear();
+      render();
+    });
+    document.getElementById("btnRefresh").addEventListener("click", async () => {
+      await loadFloorPlans();
+      await loadItems();
+      render();
+    });
+    document.getElementById("btnResetDraft").addEventListener("click", async () => {
+      localStorage.removeItem(DRAFT_KEY);
+      await loadItems();
+      render();
+    });
+    document.getElementById("btnExport").addEventListener("click", () => {
+      const headers = ["ID", "Lantai", "No. Ruangan", "Nama Ruangan", "Disiplin", "Item Pekerjaan", "Status", "Tanggal Selesai", "Catatan"];
+      const csv = [
+        headers,
+        ...items.map((i) => [
+          i.id, i.floor, i.noRuangan, i.namaRuangan, i.disiplin, i.item,
+          i.done ? "Selesai" : "Belum Selesai", i.tanggalSelesai, i.catatan
+        ])
+      ].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = "monitoring-checklist-full.csv";
+      a.click();
+    });
+
+    ["searchInput", "filterFloor", "filterRoom", "filterDisiplin", "filterStatus"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", render);
+      document.getElementById(id).addEventListener("change", render);
+    });
+
+    (async function init() {
+      await loadFloorPlans();
+      await loadItems();
+      render();
+    })();
+  </script>
+</body>
+</html>
