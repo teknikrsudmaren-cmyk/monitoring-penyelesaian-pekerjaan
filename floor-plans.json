@@ -2,35 +2,51 @@
   "LANTAI 1": {
     "image": "assets/denah-lt1.webp",
     "rooms": [
-      { "noRuangan": "#001", "nama": "KORIDOR LAB CYTOTOXIC", "x": 16, "y": 33, "w": 18, "h": 9 },
-      { "noRuangan": "R-PERSIAPAN", "nama": "R. PERSIAPAN & PEMULIHAN", "x": 34, "y": 28, "w": 12, "h": 11 },
-      { "noRuangan": "ICVCU", "nama": "ICVCU (4 TT)", "x": 49, "y": 29, "w": 13, "h": 11 },
-      { "noRuangan": "LAB", "nama": "LABORATORIUM", "x": 62, "y": 32, "w": 10, "h": 11 },
-      { "noRuangan": "RADIOLOGI", "nama": "RADIOLOGI", "x": 27, "y": 46, "w": 10, "h": 11 },
-      { "noRuangan": "FARMASI", "nama": "FARMASI", "x": 55, "y": 53, "w": 11, "h": 11 },
-      { "noRuangan": "LOBBY-1", "nama": "LOBBY", "x": 69, "y": 46, "w": 9, "h": 16 }
+      { "noRuangan": "LT1-01", "nama": "KORIDOR LAB CYTOTOXIC", "x": 16, "y": 33, "w": 14, "h": 9 },
+      { "noRuangan": "LT1-02", "nama": "R. PERSIAPAN & PEMULIHAN", "x": 34, "y": 28, "w": 12, "h": 11 },
+      { "noRuangan": "LT1-03", "nama": "ICVCU (4 TT)", "x": 49, "y": 29, "w": 13, "h": 11 },
+      { "noRuangan": "LT1-04", "nama": "LABORATORIUM", "x": 62, "y": 32, "w": 10, "h": 11 },
+      { "noRuangan": "LT1-05", "nama": "KORIDOR MEDIK", "x": 36, "y": 42, "w": 22, "h": 6 },
+      { "noRuangan": "LT1-06", "nama": "RADIOLOGI", "x": 23, "y": 53, "w": 14, "h": 12 },
+      { "noRuangan": "LT1-07", "nama": "GUDANG OBAT", "x": 57, "y": 55, "w": 7, "h": 11 },
+      { "noRuangan": "LT1-08", "nama": "FARMASI", "x": 64, "y": 62, "w": 8, "h": 8 },
+      { "noRuangan": "LT1-09", "nama": "LOBBY", "x": 76, "y": 55, "w": 10, "h": 15 },
+      { "noRuangan": "LT1-10", "nama": "TENANT", "x": 86, "y": 36, "w": 8, "h": 12 },
+      { "noRuangan": "LT1-11", "nama": "TERAS", "x": 91, "y": 56, "w": 7, "h": 12 },
+      { "noRuangan": "LT1-12", "nama": "KORIDOR PENGHUBUNG 1", "x": 47, "y": 71, "w": 10, "h": 6 },
+      { "noRuangan": "LT1-13", "nama": "RAMP 1", "x": 26, "y": 82, "w": 24, "h": 6 }
     ]
   },
   "LANTAI 2": {
     "image": "assets/denah-lt2.webp",
     "rooms": [
-      { "noRuangan": "RANAP-KRIS-1", "nama": "RANAP KRIS", "x": 13, "y": 23, "w": 9, "h": 11 },
-      { "noRuangan": "BANGSAL-STROKE", "nama": "BANGSAL STROKE", "x": 35, "y": 23, "w": 7, "h": 11 },
-      { "noRuangan": "HEMODIALISA", "nama": "HEMODIALISA", "x": 64, "y": 29, "w": 11, "h": 12 },
-      { "noRuangan": "R-TUNGGU-1", "nama": "R. TUNGGU 1", "x": 75, "y": 28, "w": 9, "h": 18 },
-      { "noRuangan": "R-TUNGGU-2", "nama": "R. TUNGGU 2", "x": 46, "y": 44, "w": 7, "h": 12 },
-      { "noRuangan": "RUANG-TUNGGU", "nama": "RUANG TUNGGU", "x": 54, "y": 53, "w": 22, "h": 10 }
+      { "noRuangan": "LT2-01", "nama": "RANAP KRIS", "x": 16, "y": 24, "w": 12, "h": 12 },
+      { "noRuangan": "LT2-02", "nama": "BANGSAL STROKE", "x": 33, "y": 24, "w": 9, "h": 12 },
+      { "noRuangan": "LT2-03", "nama": "KORIDOR RANAP", "x": 26, "y": 40, "w": 18, "h": 6 },
+      { "noRuangan": "LT2-04", "nama": "HEMODIALISA", "x": 68, "y": 38, "w": 11, "h": 12 },
+      { "noRuangan": "LT2-05", "nama": "MEP & LIFT", "x": 85, "y": 28, "w": 10, "h": 14 },
+      { "noRuangan": "LT2-06", "nama": "R. TUNGGU 1", "x": 83, "y": 46, "w": 11, "h": 13 },
+      { "noRuangan": "LT2-07", "nama": "RUANG TUNGGU", "x": 67, "y": 62, "w": 16, "h": 9 },
+      { "noRuangan": "LT2-08", "nama": "PLAYGROUND AREA", "x": 85, "y": 62, "w": 9, "h": 14 },
+      { "noRuangan": "LT2-09", "nama": "KLINIK / POLI (DERET SELATAN)", "x": 74, "y": 78, "w": 24, "h": 8 },
+      { "noRuangan": "LT2-10", "nama": "ATAP SALASAR", "x": 95, "y": 49, "w": 6, "h": 16 }
     ]
   },
   "LANTAI 3": {
     "image": "assets/denah-lt3.webp",
     "rooms": [
-      { "noRuangan": "LT3-01", "nama": "KORIDOR UTAMA LT. 3", "x": 20, "y": 30, "w": 16, "h": 9 },
-      { "noRuangan": "LT3-02", "nama": "R. ADMINISTRASI / KANTOR", "x": 38, "y": 28, "w": 14, "h": 11 },
-      { "noRuangan": "LT3-03", "nama": "R. RAPAT / MEETING", "x": 54, "y": 30, "w": 13, "h": 11 },
-      { "noRuangan": "LT3-04", "nama": "TOILET / JANITOR", "x": 69, "y": 34, "w": 9, "h": 10 },
-      { "noRuangan": "LT3-05", "nama": "TANGGA & LIFT", "x": 79, "y": 45, "w": 9, "h": 14 },
-      { "noRuangan": "LT3-06", "nama": "R. UTILITAS / MEP", "x": 30, "y": 50, "w": 12, "h": 11 }
+      { "noRuangan": "LT3-01", "nama": "ZONA PEMBESARAN #5 (KIRI)", "x": 18, "y": 35, "w": 22, "h": 28 },
+      { "noRuangan": "LT3-02", "nama": "KORIDOR STERIL / CSSD", "x": 46, "y": 38, "w": 18, "h": 7 },
+      { "noRuangan": "LT3-03", "nama": "ZONA OK / TRAFO ISOLASI", "x": 52, "y": 28, "w": 16, "h": 12 },
+      { "noRuangan": "LT3-04", "nama": "R. JAGA & DOKTER / PERAWAT", "x": 71, "y": 30, "w": 14, "h": 10 },
+      { "noRuangan": "LT3-05", "nama": "R. SERVER & MEP", "x": 81, "y": 25, "w": 10, "h": 10 },
+      { "noRuangan": "LT3-06", "nama": "LIFT UMUM & TANGGA", "x": 87, "y": 31, "w": 8, "h": 12 },
+      { "noRuangan": "LT3-07", "nama": "LOBBY & TRANSFER", "x": 52, "y": 51, "w": 16, "h": 10 },
+      { "noRuangan": "LT3-08", "nama": "KORIDOR MEDIK", "x": 65, "y": 56, "w": 16, "h": 6 },
+      { "noRuangan": "LT3-09", "nama": "ICU", "x": 60, "y": 72, "w": 9, "h": 10 },
+      { "noRuangan": "LT3-10", "nama": "PICU", "x": 69, "y": 72, "w": 8, "h": 10 },
+      { "noRuangan": "LT3-11", "nama": "NICU", "x": 78, "y": 72, "w": 8, "h": 10 },
+      { "noRuangan": "LT3-12", "nama": "HCU", "x": 87, "y": 72, "w": 8, "h": 10 }
     ]
   }
 }
