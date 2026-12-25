@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
-  <title>Project Monitoring Dashboard</title>
+  <title>Project Monitoring Dashboard — Full</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -40,7 +40,9 @@
       top: 0;
       z-index: 30;
     }
+    .topbar-left { display: flex; flex-direction: column; gap: 2px; }
     .topbar h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+    .topbar-sub { font-size: 0.76rem; color: #cbd5e1; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
     .btn {
       border: 1px solid rgba(255,255,255,0.28);
@@ -54,9 +56,26 @@
     }
     .btn.primary { background: #2563eb; border-color: #2563eb; }
     .btn.excel { background: #16a34a; border-color: #16a34a; }
+    .btn.warn { background: #d97706; border-color: #d97706; }
     .btn.light { background: #fff; color: var(--ink); border-color: var(--line); }
 
-    .container { max-width: 1380px; margin: 0 auto; padding: 14px 18px 40px; }
+    .container { max-width: 1400px; margin: 0 auto; padding: 14px 18px 48px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .kpi-val { font-size: 1.35rem; font-weight: 800; margin-top: 2px; color: var(--navy); }
 
     .floor-cards {
       display: grid;
@@ -172,7 +191,7 @@
       align-items: center;
       gap: 8px;
     }
-    .floor-actions { display: flex; gap: 6px; }
+    .floor-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .room-block { border-top: 1px solid var(--line); }
     .room-header {
       padding: 10px 14px;
@@ -186,6 +205,7 @@
     .room-header.active-room { background: #eff6ff; box-shadow: inset 4px 0 0 var(--blue); }
     .room-meta { font-size: 0.78rem; color: var(--muted); }
 
+    .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
     th, td { padding: 8px 10px; border-top: 1px solid #e2e8f0; text-align: left; vertical-align: middle; }
     th { background: #f8fafc; color: #334155; font-size: 0.76rem; }
@@ -198,3 +218,385 @@
       font-weight: 700;
     }
     .status-badge.done { background: var(--green-bg); color: var(--green-fg); }
+    .status-badge.pending { background: var(--amber-bg); color: var(--amber-fg); }
+    .inp-inline {
+      width: 100%;
+      min-width: 130px;
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      font-size: 0.81rem;
+      background: #fff;
+      color: var(--ink);
+    }
+    .thumb {
+      width: 46px;
+      height: 34px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    .btn-foto {
+      padding: 4px 8px;
+      font-size: 0.76rem;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .notice {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .notice.err {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>Project Monitoring Dashboard</h1>
+      <div class="topbar-sub" id="syncStatus">Sumber: menunggu sinkronisasi...</div>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="btn primary" id="btnDenah">Denah Lantai</button>
+      <button type="button" class="btn" id="btnFotos">Foto tersimpan</button>
+      <button type="button" class="btn" id="btnExpandAll">Buka Semua Ruang</button>
+      <button type="button" class="btn" id="btnCollapseAll">Kecilkan Semua Ruang</button>
+      <button type="button" class="btn primary" id="btnRefresh">Refresh</button>
+      <button type="button" class="btn warn" id="btnResetDraft">Reset Draft Lokal</button>
+      <button type="button" class="btn excel" id="btnExport">Export CSV (.csv)</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="notice" class="notice"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Ruangan</div>
+        <div class="kpi-val" id="kpiRooms">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Checklist Item</div>
+        <div class="kpi-val" id="kpiTotal">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Item Selesai</div>
+        <div class="kpi-val" id="kpiDone">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Progress Keseluruhan</div>
+        <div class="kpi-val" id="kpiPct">0%</div>
+      </div>
+    </section>
+
+    <section class="floor-cards" id="floorCards"></section>
+
+    <section class="denah-panel" id="denahPanel">
+      <div class="denah-top">
+        <div>
+          <strong id="denahTitle">Denah LANTAI 1</strong>
+          <span id="denahSubtitle" style="margin-left:8px;font-size:0.82rem;color:var(--muted);">Pilih ruangan untuk melihat posisinya</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn light" data-floor="LANTAI 1">Lantai 1</button>
+          <button type="button" class="btn light" data-floor="LANTAI 2">Lantai 2</button>
+          <button type="button" class="btn light" data-floor="LANTAI 3">Lantai 3</button>
+          <button type="button" class="btn light" id="btnCloseDenah">Tutup</button>
+        </div>
+      </div>
+      <div class="denah-stage" id="denahStage">
+        <img id="denahImg" src="assets/denah-lt1.webp" alt="Denah Lantai" />
+        <div id="posMarker" class="pos-marker" style="display:none;"></div>
+        <div id="posLabel" class="pos-label" style="display:none;"></div>
+      </div>
+    </section>
+
+    <section class="filters">
+      <input id="searchInput" type="search" placeholder="Cari ruangan, kode, lantai, disiplin, item, atau catatan" />
+      <select id="filterFloor">
+        <option value="ALL">Semua Lantai</option>
+        <option value="LANTAI 1">LANTAI 1</option>
+        <option value="LANTAI 2">LANTAI 2</option>
+        <option value="LANTAI 3">LANTAI 3</option>
+      </select>
+      <select id="filterRoom">
+        <option value="ALL">Semua Ruangan</option>
+      </select>
+      <select id="filterDisiplin">
+        <option value="ALL">Semua Disiplin</option>
+      </select>
+      <select id="filterStatus">
+        <option value="ALL">Semua Status</option>
+        <option value="Selesai">Selesai</option>
+        <option value="Belum">Belum</option>
+      </select>
+    </section>
+
+    <section id="sections"></section>
+  </main>
+
+  <input type="file" id="fotoInput" accept="image/*" style="display:none;" />
+
+  <script>
+    // 1. Isi URL Google Apps Script Web App (/exec) dari Code.gs di bawah
+    const API_URL = "";
+    // 2. Opsional: JSON hasil export Checklist_Detail di repo untuk fallback cepat
+    const DATA_JSON_URL = "./data.json";
+    const DRAFT_KEY = "monitoring_draft_v1";
+
+    const FLOORS = ["LANTAI 1", "LANTAI 2", "LANTAI 3"];
+    const FLOOR_IMAGES = {
+      "LANTAI 1": "assets/denah-lt1.webp",
+      "LANTAI 2": "assets/denah-lt2.webp",
+      "LANTAI 3": "assets/denah-lt3.webp"
+    };
+
+    const SAMPLE_ITEMS = [
+      { id: "CHK-0001", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. DINDING", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" },
+      { id: "CHK-0002", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. LANTAI", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" },
+      { id: "CHK-0003", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "PLAFON", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" },
+      { id: "CHK-0004", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "SANITAIR", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" },
+      { id: "CHK-0005", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "PINTU", done: false, tanggalSelesai: "", catatan: "", foto: "" }
+    ];
+
+    let roomCoords = {};
+    let items = SAMPLE_ITEMS.map((x) => ({ ...x }));
+    let selectedFloor = "LANTAI 1";
+    let activeRoomKey = null;
+    let expandedRooms = new Set();
+    let pendingFotoItemId = null;
+    let onlyWithFoto = false;
+
+    const norm = (v) => String(v || "").trim().toUpperCase().replace(/^#/, "");
+    const makeKey = (floor, code, name) =>
+      `${String(floor || "").trim().toUpperCase()}::${norm(code) || String(name || "").trim().toUpperCase()}`;
+
+    const escapeHtml = (v) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const formatDateShort = (v) => {
+      if (!v) return "";
+      const s = String(v).trim();
+      return s.length >= 10 ? s.slice(0, 10) : s;
+    };
+
+    function setNotice(msg, isErr = false) {
+      const el = document.getElementById("notice");
+      if (!el) return;
+      el.textContent = msg || "";
+      el.classList.toggle("err", Boolean(isErr));
+      el.style.display = msg ? "block" : "none";
+    }
+
+    function setSyncStatus(msg) {
+      const el = document.getElementById("syncStatus");
+      if (el) el.textContent = msg;
+    }
+
+    function loadDrafts() {
+      try {
+        return JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}");
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveDraft(row) {
+      const drafts = loadDrafts();
+      drafts[row.id] = {
+        done: row.done,
+        tanggalSelesai: row.tanggalSelesai,
+        catatan: row.catatan,
+        foto: row.foto
+      };
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
+      } catch (_) {}
+    }
+
+    function applyDraftsToItems() {
+      const drafts = loadDrafts();
+      for (const row of items) {
+        const d = drafts[row.id];
+        if (!d) continue;
+        if (typeof d.done === "boolean") row.done = d.done;
+        if (typeof d.tanggalSelesai === "string") row.tanggalSelesai = d.tanggalSelesai;
+        if (typeof d.catatan === "string") row.catatan = d.catatan;
+        if (typeof d.foto === "string" && d.foto) row.foto = d.foto;
+      }
+    }
+
+    function normalizeRows(rows) {
+      return rows
+        .filter((r) => r && (r["Nama Ruangan"] || r.namaRuangan || r["Item Pekerjaan"] || r.item))
+        .map((r, idx) => {
+          const floor = String(r.Lantai || r.floor || r.lantai || "LANTAI 1").trim().toUpperCase();
+          const noRuangan = String(r["No. Ruangan"] || r.noRuangan || "#001").trim();
+          const namaRuangan = String(r["Nama Ruangan"] || r.namaRuangan || "RUANGAN").trim();
+          const item = String(r["Item Pekerjaan"] || r.item || "").trim();
+          const disiplin = String(r.Disiplin || r.disiplin || "ARSITEKTUR").trim().toUpperCase();
+          const statusRaw = String(r.Status || r.status || "").trim().toLowerCase();
+          const id = String(r.ID || r.id || `CHK-${String(idx + 1).padStart(4, "0")}`).trim();
+          return {
+            id,
+            floor,
+            noRuangan,
+            namaRuangan,
+            disiplin,
+            item,
+            done: statusRaw === "selesai" || r.done === true,
+            tanggalSelesai: formatDateShort(r["Tanggal Selesai"] || r.tanggalSelesai || ""),
+            catatan: String(r.Catatan || r.catatan || "").trim(),
+            foto: String(r.DOKUMENTASI || r.foto || "").trim()
+          };
+        });
+    }
+
+    async function loadFloorPlans() {
+      roomCoords = {};
+      try {
+        const res = await fetch("./floor-plans.json?t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        for (const floor of FLOORS) {
+          const plan = json[floor];
+          if (plan?.image) FLOOR_IMAGES[floor] = plan.image;
+          for (const r of (plan?.rooms || [])) {
+            const key = makeKey(floor, r.noRuangan, r.nama);
+            const cx = Number(r.x ?? 50) + Number(r.w ?? 0) / 2;
+            const cy = Number(r.y ?? 50) + Number(r.h ?? 0) / 2;
+            roomCoords[key] = { x: cx, y: cy, floor, nama: r.nama, noRuangan: r.noRuangan };
+          }
+        }
+      } catch (_) {}
+    }
+
+    async function loadItems() {
+      if (API_URL) {
+        try {
+          const res = await fetch(API_URL + (API_URL.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const json = await res.json();
+          const rows = Array.isArray(json) ? json : (json.data || json.records || []);
+          const normalized = normalizeRows(rows);
+          if (normalized.length) {
+            items = normalized;
+            applyDraftsToItems();
+            setNotice("");
+            setSyncStatus(`Sumber: Google Sheets API (${items.length} item) • ${new Date().toLocaleTimeString("id-ID")}`);
+            return;
+          }
+        } catch (err) {
+          setNotice("Gagal memuat API_URL (" + err.message + "). Mencoba data.json...", true);
+        }
+      }
+
+      try {
+        const res = await fetch(DATA_JSON_URL + "?t=" + Date.now(), { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          const rows = Array.isArray(json) ? json : (json.data || json.records || []);
+          const normalized = normalizeRows(rows);
+          if (normalized.length) {
+            items = normalized;
+            applyDraftsToItems();
+            setNotice("Memuat data statis dari data.json. Isi API_URL untuk sinkronisasi real-time.");
+            setSyncStatus(`Sumber: data.json (${items.length} item)`);
+            return;
+          }
+        }
+      } catch (_) {}
+
+      items = SAMPLE_ITEMS.map((x) => ({ ...x }));
+      applyDraftsToItems();
+      setNotice("Menampilkan data contoh (1 ruangan). Deploy Code.gs ke API_URL atau unggah data.json untuk 272 ruangan.");
+      setSyncStatus("Sumber: SAMPLE_ITEMS (offline/belum terhubung)");
+    }
+
+    function showRoomOnDenah(key, scroll = true) {
+      const coord = roomCoords[key];
+      const roomItem = items.find((it) => makeKey(it.floor, it.noRuangan, it.namaRuangan) === key);
+      const floor = coord?.floor || roomItem?.floor || selectedFloor;
+      selectedFloor = floor;
+      activeRoomKey = key;
+
+      const panel = document.getElementById("denahPanel");
+      panel.classList.add("open");
+      document.getElementById("denahImg").src = FLOOR_IMAGES[floor] || FLOOR_IMAGES["LANTAI 1"];
+      document.getElementById("denahTitle").textContent = `Denah ${floor}`;
+
+      const marker = document.getElementById("posMarker");
+      const label = document.getElementById("posLabel");
+      const nama = roomItem?.namaRuangan || coord?.nama || "";
+      const kode = roomItem?.noRuangan || coord?.noRuangan || "";
+
+      if (coord) {
+        marker.style.display = "block";
+        marker.style.left = `${coord.x}%`;
+        marker.style.top = `${coord.y}%`;
+        label.style.display = "block";
+        label.style.left = `${coord.x}%`;
+        label.style.top = `${coord.y}%`;
+        label.textContent = `${nama} (${kode})`;
+        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — ${coord.x.toFixed(0)}%, ${coord.y.toFixed(0)}%`;
+        if (scroll) marker.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      } else {
+        marker.style.display = "none";
+        label.style.display = "none";
+        document.getElementById("denahSubtitle").textContent = `${nama} (${kode}) — koordinat belum ada di floor-plans.json`;
+      }
+      render();
+    }
+
+    function renderKpi() {
+      const roomKeys = new Set(items.map((i) => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
+      const done = items.filter((i) => i.done).length;
+      const pct = items.length ? ((done / items.length) * 100).toFixed(1) : "0.0";
+      document.getElementById("kpiRooms").textContent = roomKeys.size.toLocaleString("id-ID");
+      document.getElementById("kpiTotal").textContent = items.length.toLocaleString("id-ID");
+      document.getElementById("kpiDone").textContent = done.toLocaleString("id-ID");
+      document.getElementById("kpiPct").textContent = `${pct}%`;
+    }
+
+    function renderFloorCards() {
+      const wrap = document.getElementById("floorCards");
+      wrap.innerHTML = "";
+      for (const floor of FLOORS) {
+        const fItems = items.filter((i) => i.floor === floor);
+        const roomSet = new Set(fItems.map((i) => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
+        const doneCount = fItems.filter((i) => i.done).length;
+        const pct = fItems.length ? Math.round((doneCount / fItems.length) * 100) : 0;
+
+        const card = document.createElement("div");
+        card.className = `floor-card ${selectedFloor === floor ? "active" : ""}`;
+        card.innerHTML = `
+          <div class="floor-head">
+            <strong>${floor}</strong>
+            <span class="pct-pill">${pct}%</span>
+          </div>
+          <div class="room-meta">${roomSet.size} ruangan • ${doneCount} / ${fItems.length} selesai</div>
+          <div class="bar"><i style="width:${pct}%"></i></div>
+        `;
+        card.addEventListener("click", () => {
+          selectedFloor = floor;
+          document.getElementById("filterFloor").value = floor;
+          document.getElementById("denahPanel").classList.add("open");
+          document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
