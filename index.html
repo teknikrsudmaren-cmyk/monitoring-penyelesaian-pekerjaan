@@ -17,6 +17,7 @@
       --todo: #ef4444;
       --empty: #64748b;
       --accent: #38bdf8;
+      --empty-active: #facc15;
     }
 
     * { box-sizing: border-box; }
@@ -112,17 +113,30 @@
     .legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
-      font-size: 0.8rem;
-      color: var(--muted);
+      gap: 10px 14px;
+      font-size: 0.78rem;
+      color: var(--cbd, #e2e8f0);
       margin-bottom: 10px;
+      padding: 8px 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
     }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend code {
+      font-size: 0.72rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      color: #7dd3fc;
+    }
     .dot {
       width: 12px;
       height: 12px;
       border-radius: 3px;
       display: inline-block;
+      flex-shrink: 0;
     }
     .dot.done { background: var(--done); }
     .dot.progress { background: var(--progress); }
@@ -130,6 +144,14 @@
     .dot.empty {
       background: rgba(100, 116, 139, 0.35);
       border: 1.5px dashed #cbd5e1;
+    }
+    .dot.opened {
+      background: rgba(56, 189, 248, 0.55);
+      border: 2px solid #7dd3fc;
+    }
+    .dot.opened-empty {
+      background: rgba(250, 204, 21, 0.45);
+      border: 2px dashed #fde047;
     }
 
     .floor-stage {
@@ -157,13 +179,25 @@
       font-size: 0.7rem;
       font-weight: 700;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       padding: 2px;
       cursor: pointer;
       transition: transform 0.15s ease, box-shadow 0.15s ease;
-      text-shadow: 0 1px 2px rgba(0,0,0,0.85);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    }
+    .fp-hotspot .notation-tag {
+      font-size: 8.5px;
+      font-weight: 800;
+      line-height: 1.1;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: rgba(2, 6, 23, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      margin-bottom: 2px;
+      letter-spacing: 0.02em;
     }
     .fp-hotspot:hover {
       transform: scale(1.03);
@@ -193,7 +227,7 @@
       color: #e2e8f0;
     }
     .fp-hotspot.is-empty::after {
-      content: "Belum ada item";
+      content: "N-04 • Belum ada item";
       position: absolute;
       top: -18px;
       left: 0;
@@ -206,20 +240,57 @@
       white-space: nowrap;
       pointer-events: none;
     }
-    .fp-hotspot.is-selected {
+
+    /* Tanda warna + notasi saat area ruangan dibuka */
+    .fp-hotspot.is-selected,
+    .fp-hotspot.is-active {
       outline: 3px solid var(--accent);
-      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35);
-      animation: pulseRing 1.4s infinite;
-      z-index: 15;
+      outline-offset: 2px;
+      background: rgba(56, 189, 248, 0.34) !important;
+      border-color: #7dd3fc !important;
+      box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35), 0 0 18px rgba(56, 189, 248, 0.65);
+      z-index: 25;
+      animation: activeRoomPulse 1.4s ease-in-out infinite;
     }
+    .fp-hotspot.is-selected::before {
+      content: "N-05 • DIBUKA";
+      position: absolute;
+      top: -20px;
+      right: 0;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 1px 6px;
+      border-radius: 4px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .fp-hotspot.is-empty.is-selected {
+      outline-color: var(--empty-active);
+      border-color: #fde047 !important;
+      background: rgba(250, 204, 21, 0.25) !important;
+    }
+    .fp-hotspot.is-empty.is-selected::before {
+      content: "N-06 • KOSONG";
+      background: #a16207;
+      color: #fef9c3;
+    }
+
     .fp-hotspot.dimmed {
       opacity: 0.22;
     }
 
-    @keyframes pulseRing {
-      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.65); }
-      70% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    @keyframes activeRoomPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45), 0 0 14px rgba(56, 189, 248, 0.55);
+      }
+      50% {
+        box-shadow: 0 0 0 7px rgba(56, 189, 248, 0.12), 0 0 22px rgba(56, 189, 248, 0.85);
+      }
     }
 
     .room-list {
@@ -246,6 +317,7 @@
     }
     .room-item.active {
       border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
       box-shadow: inset 0 0 0 1px var(--accent);
     }
     .badge {
@@ -292,10 +364,10 @@
       <button type="button" data-floor="LANTAI 3" class="floor-btn">Lantai 3</button>
       <select id="statusFilter" aria-label="Filter status ruangan">
         <option value="ALL">Semua Status</option>
-        <option value="EMPTY">Belum Ada Item / Konsep</option>
-        <option value="TODO">To-Do</option>
-        <option value="PROGRESS">In-Progress</option>
-        <option value="DONE">Done</option>
+        <option value="EMPTY">N-04 • Belum Ada Item / Konsep</option>
+        <option value="TODO">N-03 • To-Do</option>
+        <option value="PROGRESS">N-02 • In-Progress</option>
+        <option value="DONE">N-01 • Done</option>
       </select>
       <button type="button" id="refreshBtn">Refresh</button>
     </div>
@@ -313,22 +385,24 @@
       <div class="val" id="statAvg">0%</div>
     </div>
     <div class="stat-card empty-card">
-      <div class="label">Belum Ada Konsep / Item</div>
+      <div class="label">N-04 • Belum Ada Konsep / Item</div>
       <div class="val" id="statEmpty">0</div>
     </div>
     <div class="stat-card">
-      <div class="label">Selesai (Done)</div>
+      <div class="label">N-01 • Selesai (Done)</div>
       <div class="val" id="statDone">0</div>
     </div>
   </section>
 
   <main class="layout">
     <section class="panel">
-      <div class="legend">
-        <span><i class="dot done"></i> Done</span>
-        <span><i class="dot progress"></i> In-Progress</span>
-        <span><i class="dot todo"></i> To-Do</span>
-        <span><i class="dot empty"></i> Belum ada item / konsep</span>
+      <div class="legend" aria-label="Legenda notasi warna">
+        <span><i class="dot done"></i> <code>N-01</code> Done</span>
+        <span><i class="dot progress"></i> <code>N-02</code> In-Progress</span>
+        <span><i class="dot todo"></i> <code>N-03</code> To-Do</span>
+        <span><i class="dot empty"></i> <code>N-04</code> Belum ada item / konsep</span>
+        <span><i class="dot opened"></i> <code>N-05</code> Sedang dibuka</span>
+        <span><i class="dot opened-empty"></i> <code>N-06</code> Dibuka (kosong)</span>
       </div>
       <div class="floor-stage" id="floorStage">
         <img id="floorImage" src="assets/denah-lt1.webp" alt="Denah Lantai" />
@@ -347,6 +421,15 @@
 
   <script>
     const API_URL = ""; // Opsional: isi URL Google Apps Script /exec jika ingin tarik data real-time
+
+    const NOTATIONS = {
+      DONE:     { code: "N-01", text: "Done" },
+      PROGRESS: { code: "N-02", text: "In-Progress" },
+      TODO:     { code: "N-03", text: "To-Do" },
+      EMPTY:    { code: "N-04", text: "Belum ada item" },
+      ACTIVE:   { code: "N-05", text: "Dibuka" },
+      ACTIVE_E: { code: "N-06", text: "Dibuka • Kosong" }
+    };
 
     let floorPlans = {};
     let recordsByRoom = new Map();
@@ -396,7 +479,8 @@
       if (explicitNoScope || items.length === 0) {
         return {
           status: "EMPTY",
-          label: "Belum ada item",
+          notation: NOTATIONS.EMPTY.code,
+          label: `${NOTATIONS.EMPTY.code} • Belum ada item`,
           progress: null,
           items: [],
           isEmpty: true
@@ -409,14 +493,50 @@
       });
       const avg = Math.round(progresses.reduce((a, b) => a + b, 0) / progresses.length);
 
-      if (avg >= 100) return { status: "DONE", label: "Done (100%)", progress: 100, items, isEmpty: false };
-      if (avg > 0) return { status: "PROGRESS", label: `In-Progress (${avg}%)`, progress: avg, items, isEmpty: false };
-      return { status: "TODO", label: "To-Do (0%)", progress: 0, items, isEmpty: false };
+      if (avg >= 100) {
+        return { status: "DONE", notation: NOTATIONS.DONE.code, label: `${NOTATIONS.DONE.code} • Done (100%)`, progress: 100, items, isEmpty: false };
+      }
+      if (avg > 0) {
+        return { status: "PROGRESS", notation: NOTATIONS.PROGRESS.code, label: `${NOTATIONS.PROGRESS.code} • In-Progress (${avg}%)`, progress: avg, items, isEmpty: false };
+      }
+      return { status: "TODO", notation: NOTATIONS.TODO.code, label: `${NOTATIONS.TODO.code} • To-Do (0%)`, progress: 0, items, isEmpty: false };
     }
 
     function matchesFilter(evalData) {
       if (currentFilter === "ALL") return true;
       return evalData.status === currentFilter;
+    }
+
+    function findFloorByRoom(noRuangan) {
+      const target = normalizeKey(noRuangan);
+      for (const [floorName, plan] of Object.entries(floorPlans || {})) {
+        const found = (plan.rooms || []).find(r => normalizeKey(r.noRuangan) === target);
+        if (found) return { floorName, room: found };
+      }
+      return null;
+    }
+
+    function openRoomOnFloorPlan(noRuangan, { scrollIntoView = true } = {}) {
+      const match = findFloorByRoom(noRuangan);
+      if (!match) return;
+
+      if (currentFloor !== match.floorName) {
+        currentFloor = match.floorName;
+        document.querySelectorAll(".floor-btn").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.floor === currentFloor);
+        });
+      }
+
+      selectedRoomCode = match.room.noRuangan;
+      renderFloorPlan();
+      renderDetail(match.room, evaluateRoom(match.room));
+
+      const spot = document.querySelector(
+        `#hotspotLayer .fp-hotspot[data-room="${CSS.escape(normalizeKey(match.room.noRuangan))}"]`
+      );
+      if (spot && scrollIntoView) {
+        spot.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      }
     }
 
     function renderDetail(roomDef, evalData) {
@@ -426,10 +546,11 @@
         return;
       }
 
+      const activeNotation = evalData.isEmpty ? NOTATIONS.ACTIVE_E.code : NOTATIONS.ACTIVE.code;
       const badgeClass = evalData.isEmpty ? "empty" : evalData.status.toLowerCase();
       const extraInfo = evalData.isEmpty
-        ? `<p style="margin:8px 0 0;color:#cbd5e1;">Ruangan ini belum memiliki konsep/item pekerjaan pada data monitoring. Silakan lengkapi di master pekerjaan / Google Sheet.</p>`
-        : `<p style="margin:8px 0 0;color:#cbd5e1;">Jumlah item pekerjaan: <strong>${evalData.items.length}</strong></p>`;
+        ? `<p style="margin:8px 0 0;color:#fde68a;">Notasi aktif: <strong>${activeNotation}</strong>. Ruangan ini belum memiliki konsep/item pekerjaan pada data monitoring.</p>`
+        : `<p style="margin:8px 0 0;color:#bae6fd;">Notasi aktif: <strong>${activeNotation}</strong> • Jumlah item pekerjaan: <strong>${evalData.items.length}</strong></p>`;
 
       box.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -449,123 +570,4 @@
       const list = document.getElementById("roomList");
 
       img.src = plan.image;
-      img.alt = `Denah ${currentFloor}`;
-      layer.innerHTML = "";
-      list.innerHTML = "";
-
-      const rooms = Array.isArray(plan.rooms) ? plan.rooms : [];
-      let emptyCount = 0;
-      let doneCount = 0;
-      let scopedProgressSum = 0;
-      let scopedCount = 0;
-
-      for (const room of rooms) {
-        const evalData = evaluateRoom(room);
-        const visibleByFilter = matchesFilter(evalData);
-        const isSelected = normalizeKey(room.noRuangan) === normalizeKey(selectedRoomCode);
-
-        if (evalData.isEmpty) emptyCount++;
-        else {
-          scopedCount++;
-          scopedProgressSum += evalData.progress;
-          if (evalData.status === "DONE") doneCount++;
-        }
-
-        // Hotspot di atas denah
-        const spot = document.createElement("div");
-        spot.className = [
-          "fp-hotspot",
-          evalData.isEmpty ? "is-empty" : `status-${evalData.status.toLowerCase()}`,
-          isSelected ? "is-selected" : "",
-          visibleByFilter ? "" : "dimmed"
-        ].filter(Boolean).join(" ");
-
-        spot.style.left = `${room.x}%`;
-        spot.style.top = `${room.y}%`;
-        spot.style.width = `${room.w}%`;
-        spot.style.height = `${room.h}%`;
-        spot.title = `${room.nama} — ${evalData.label}`;
-        spot.textContent = evalData.isEmpty ? `${room.noRuangan} (!)` : room.noRuangan;
-
-        spot.addEventListener("click", () => {
-          selectedRoomCode = room.noRuangan;
-          renderFloorPlan();
-          renderDetail(room, evalData);
-        });
-        layer.appendChild(spot);
-
-        // Item di daftar samping
-        if (visibleByFilter) {
-          const item = document.createElement("div");
-          item.className = `room-item ${evalData.isEmpty ? "is-empty" : ""} ${isSelected ? "active" : ""}`;
-          item.innerHTML = `
-            <div>
-              <div style="font-weight:700;font-size:0.86rem;">${room.nama}</div>
-              <div style="font-size:0.75rem;color:var(--muted);">${room.noRuangan}</div>
-            </div>
-            <span class="badge ${evalData.isEmpty ? "empty" : evalData.status.toLowerCase()}">${evalData.label}</span>
-          `;
-          item.addEventListener("click", () => {
-            selectedRoomCode = room.noRuangan;
-            renderFloorPlan();
-            renderDetail(room, evalData);
-          });
-          list.appendChild(item);
-        }
-      }
-
-      if (!list.children.length) {
-        list.innerHTML = `<div style="color:var(--muted);font-size:0.85rem;">Tidak ada ruangan yang cocok dengan filter ini.</div>`;
-      }
-
-      document.getElementById("statTotal").textContent = String(rooms.length);
-      document.getElementById("statAvg").textContent = scopedCount ? `${Math.round(scopedProgressSum / scopedCount)}%` : "0%";
-      document.getElementById("statEmpty").textContent = String(emptyCount);
-      document.getElementById("statDone").textContent = String(doneCount);
-
-      if (emptyCount > 0) {
-        showNotice(`Terdapat ${emptyCount} ruangan di ${currentFloor} yang belum memiliki konsep/item pekerjaan (ditandai garis putus-putus abu-abu).`);
-      } else {
-        showNotice("");
-      }
-
-      const selectedDef = rooms.find(r => normalizeKey(r.noRuangan) === normalizeKey(selectedRoomCode));
-      if (selectedDef) renderDetail(selectedDef, evaluateRoom(selectedDef));
-    }
-
-    async function init() {
-      const statusEl = document.getElementById("syncStatus");
-      try {
-        await Promise.all([loadFloorPlans(), loadSheetRecords()]);
-        statusEl.textContent = API_URL
-          ? "Sinkron dengan Apps Script & floor-plans.json"
-          : "Mode denah/floor-plans.json (isi API_URL untuk data real-time)";
-        renderFloorPlan();
-      } catch (err) {
-        statusEl.textContent = "Error: " + err.message;
-        showNotice(err.message + ". Pastikan floor-plans.json dan assets/denah-lt1..3.webp sudah ter-deploy.");
-      }
-    }
-
-    document.querySelectorAll(".floor-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".floor-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentFloor = btn.dataset.floor;
-        selectedRoomCode = null;
-        renderDetail(null, null);
-        renderFloorPlan();
-      });
-    });
-
-    document.getElementById("statusFilter").addEventListener("change", (e) => {
-      currentFilter = e.target.value;
-      renderFloorPlan();
-    });
-
-    document.getElementById("refreshBtn").addEventListener("click", init);
-
-    init();
-  </script>
-</body>
-</html>
+      img.alt
