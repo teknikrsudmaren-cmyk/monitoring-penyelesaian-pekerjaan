@@ -37,6 +37,7 @@
     }
     .btn.primary { background: #2563eb; border-color: #2563eb; }
     .btn.excel { background: #16a34a; border-color: #16a34a; }
+    .btn.pdf { background: #dc2626; border-color: #dc2626; }
     .btn.warn { background: #d97706; border-color: #d97706; }
     .btn.light { background: #fff; color: var(--ink); border-color: var(--line); }
 
@@ -95,6 +96,14 @@
     .btn-foto { padding: 4px 8px; font-size: 0.76rem; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 5px; cursor: pointer; }
     .notice { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 9px 12px; border-radius: 6px; font-size: 0.82rem; margin-bottom: 12px; display: none; }
     .notice.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
+    @media print {
+      @page { size: A4 landscape; margin: 10mm; }
+      .topbar, .denah-panel, .filters, .floor-actions, .btn-foto, #notice { display: none !important; }
+      body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .container { max-width: 100%; padding: 0; }
+      .floor-section, .kpi-card, .floor-card { break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
@@ -111,7 +120,7 @@
       <button type="button" class="btn primary" id="btnRefresh">Refresh</button>
       <button type="button" class="btn warn" id="btnResetDraft">Reset Draft Lokal</button>
       <button type="button" class="btn excel" id="btnExportXlsx">Export Matrix (.xlsx)</button>
-      <button type="button" class="btn excel" id="btnExportCsv">Export CSV (.csv)</button>
+      <button type="button" class="btn pdf" id="btnExportPdf">Export PDF</button>
     </div>
   </header>
 
@@ -561,18 +570,11 @@
       XLSX.writeFile(wb, `monitoring-matrix-${new Date().toISOString().slice(0, 10)}.xlsx`);
     }
 
-    function exportCsv() {
-      const headers = ["ID","Lantai","No. Ruangan","Nama Ruangan","Disiplin","Item Pekerjaan","Status","Tanggal Selesai","Catatan","DOKUMENTASI"];
-      const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-      const lines = [headers.map(esc).join(",")];
-      for (const r of items) {
-        lines.push([r.id,r.floor,r.noRuangan,r.namaRuangan,r.disiplin,r.item,r.done?"Selesai":"Belum Selesai",r.tanggalSelesai,r.catatan,r.foto].map(esc).join(","));
-      }
-      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = `monitoring-checklist-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-      URL.revokeObjectURL(url);
+    function exportPdfReport() {
+      const prevTitle = document.title;
+      document.title = `Monitoring_Pekerjaan_${new Date().toISOString().slice(0, 10)}`;
+      window.print();
+      setTimeout(() => { document.title = prevTitle; }, 500);
     }
 
     function bindEvents() {
@@ -595,7 +597,7 @@
       document.getElementById("btnRefresh").addEventListener("click", async () => { setSyncStatus("Sumber: menyinkronkan..."); await loadItems(); render(); });
       document.getElementById("btnResetDraft").addEventListener("click", async () => { localStorage.removeItem(DRAFT_KEY); await loadItems(); render(); setNotice("Draft lokal dihapus."); });
       document.getElementById("btnExportXlsx").addEventListener("click", exportMatrixXlsx);
-      document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
+      document.getElementById("btnExportPdf").addEventListener("click", exportPdfReport);
 
       ["searchInput","filterFloor","filterRoom","filterDisiplin","filterStatus"].forEach(id => {
         document.getElementById(id).addEventListener("input", render);
