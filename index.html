@@ -81,6 +81,8 @@
     .status-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
     .status-badge.done { background: var(--green-bg); color: var(--green-fg); }
     .status-badge.pending { background: var(--amber-bg); color: var(--amber-fg); }
+    .status-badge.na { background: #e2e8f0; color: #334155; }
+    .chk-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
     .inp-inline { width: 100%; min-width: 130px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; font-size: 0.81rem; background: #fff; color: var(--ink); }
     .thumb { width: 46px; height: 34px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); vertical-align: middle; margin-right: 6px; }
     .btn-foto { padding: 4px 8px; font-size: 0.76rem; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 5px; cursor: pointer; }
@@ -110,7 +112,7 @@
     <div id="notice" class="notice"></div>
 
     <section class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">Total Ruangan</div><div class="kpi-val" id="kpiRooms">0</div></div>
+      <div class="kpi-card"><div class="kpi-label">Ruangan Selesai</div><div class="kpi-val" id="kpiRooms">0 / 0</div></div>
       <div class="kpi-card"><div class="kpi-label">Total Checklist Item</div><div class="kpi-val" id="kpiTotal">0</div></div>
       <div class="kpi-card"><div class="kpi-label">Item Selesai</div><div class="kpi-val" id="kpiDone">0</div></div>
       <div class="kpi-card"><div class="kpi-label">Progress Keseluruhan</div><div class="kpi-val" id="kpiPct">0%</div></div>
@@ -149,6 +151,7 @@
       <select id="filterStatus">
         <option value="ALL">Semua Status</option>
         <option value="Selesai">Selesai</option>
+        <option value="Tidak Ada">Tidak Ada</option>
         <option value="Belum">Belum</option>
       </select>
     </section>
@@ -170,7 +173,7 @@
     };
 
     const SAMPLE_ITEMS = [
-      { id: "CHK-0001", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. DINDING", done: true, tanggalSelesai: "2026-12-24", catatan: "", foto: "" }
+      { id: "CHK-0001", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. DINDING", done: true, na: false, tanggalSelesai: "2026-12-24", catatan: "", foto: "" }
     ];
 
     let items = SAMPLE_ITEMS.map(x => ({ ...x }));
@@ -189,6 +192,7 @@
       `${String(floor || "").trim().toUpperCase()}::${normCode(code) || String(name || "").trim().toUpperCase()}`;
     const escapeHtml = v => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     const formatDateShort = v => (!v ? "" : String(v).trim().slice(0, 10));
+    const isRowResolved = row => Boolean(row.done || row.na);
 
     function setNotice(msg, isErr = false) {
       const el = document.getElementById("notice");
@@ -201,7 +205,13 @@
     function loadDrafts() { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}"); } catch (_) { return {}; } }
     function saveDraft(row) {
       const d = loadDrafts();
-      d[row.id] = { done: row.done, tanggalSelesai: row.tanggalSelesai, catatan: row.catatan, foto: row.foto && !row.foto.startsWith("data:") ? row.foto : "" };
+      d[row.id] = {
+        done: row.done,
+        na: row.na,
+        tanggalSelesai: row.tanggalSelesai,
+        catatan: row.catatan,
+        foto: row.foto && !row.foto.startsWith("data:") ? row.foto : ""
+      };
       try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (_) {}
     }
     function applyDraftsToItems() {
@@ -209,7 +219,8 @@
       for (const r of items) {
         const x = d[r.id];
         if (!x) continue;
-        if (typeof x.done === "boolean") r.done = x.done;
+        if (typeof x.na === "boolean") r.na = x.na;
+        if (typeof x.done === "boolean") r.done = r.na ? false : x.done;
         if (typeof x.tanggalSelesai === "string") r.tanggalSelesai = x.tanggalSelesai;
         if (typeof x.catatan === "string") r.catatan = x.catatan;
         if (typeof x.foto === "string" && x.foto && !r.foto) r.foto = x.foto;
@@ -231,7 +242,6 @@
         return json;
       } catch (err) {
         if (!allowOpaqueFallback) throw err;
-        // Fallback untuk browser HP bila respons CORS redirect Apps Script diblokir padahal POST sudah masuk ke server
         await fetch(API_URL, {
           method: "POST",
           mode: "no-cors",
@@ -245,18 +255,24 @@
     function normalizeRows(rows) {
       return rows
         .filter(r => r && (r["Nama Ruangan"] || r.namaRuangan || r["Item Pekerjaan"] || r.item))
-        .map((r, i) => ({
-          id: String(r.ID || r.id || `CHK-${String(i + 1).padStart(4, "0")}`).trim(),
-          floor: String(r.Lantai || r.floor || "LANTAI 1").trim().toUpperCase(),
-          noRuangan: String(r["No. Ruangan"] || r.noRuangan || "#001").trim(),
-          namaRuangan: String(r["Nama Ruangan"] || r.namaRuangan || "RUANGAN").trim(),
-          disiplin: String(r.Disiplin || r.disiplin || "ARSITEKTUR").trim().toUpperCase(),
-          item: String(r["Item Pekerjaan"] || r.item || "").trim(),
-          done: String(r.Status || r.status || "").trim().toLowerCase() === "selesai" || r.done === true,
-          tanggalSelesai: formatDateShort(r["Tanggal Selesai"] || r.tanggalSelesai || ""),
-          catatan: String(r.Catatan || r.catatan || "").trim(),
-          foto: String(r.DOKUMENTASI || r["Foto URL"] || r.foto || "").trim()
-        }));
+        .map((r, i) => {
+          const rawStatus = String(r.Status || r.status || "").trim().toLowerCase();
+          const na = rawStatus === "tidak ada" || rawStatus === "n/a" || rawStatus === "na" || r.na === true;
+          const done = !na && (rawStatus === "selesai" || r.done === true);
+          return {
+            id: String(r.ID || r.id || `CHK-${String(i + 1).padStart(4, "0")}`).trim(),
+            floor: String(r.Lantai || r.floor || "LANTAI 1").trim().toUpperCase(),
+            noRuangan: String(r["No. Ruangan"] || r.noRuangan || "#001").trim(),
+            namaRuangan: String(r["Nama Ruangan"] || r.namaRuangan || "RUANGAN").trim(),
+            disiplin: String(r.Disiplin || r.disiplin || "ARSITEKTUR").trim().toUpperCase(),
+            item: String(r["Item Pekerjaan"] || r.item || "").trim(),
+            done,
+            na,
+            tanggalSelesai: formatDateShort(r["Tanggal Selesai"] || r.tanggalSelesai || ""),
+            catatan: String(r.Catatan || r.catatan || "").trim(),
+            foto: String(r.DOKUMENTASI || r["Foto URL"] || r.foto || "").trim()
+          };
+        });
     }
 
     async function loadFloorImagesConfig() {
@@ -317,11 +333,54 @@
       document.getElementById("denahSubtitle").textContent = `Gambar denah ${floor}`;
     }
 
+    function getRoomStatsByFloor(floor) {
+      const fItems = items.filter(i => i.floor === floor);
+      const roomMap = new Map();
+      for (const it of fItems) {
+        const k = makeKey(it.floor, it.noRuangan, it.namaRuangan);
+        if (!roomMap.has(k)) roomMap.set(k, { total: 0, resolved: 0, done: 0 });
+        const st = roomMap.get(k);
+        st.total += 1;
+        if (isRowResolved(it)) st.resolved += 1;
+        if (it.done) st.done += 1;
+      }
+
+      let completedRooms = 0;
+      for (const st of roomMap.values()) {
+        if (st.total > 0 && st.resolved === st.total) completedRooms += 1;
+      }
+
+      const resolvedItems = fItems.filter(isRowResolved).length;
+      const doneItems = fItems.filter(i => i.done).length;
+      const pctItems = fItems.length ? Math.round((resolvedItems / fItems.length) * 100) : 0;
+      return {
+        totalRooms: roomMap.size,
+        completedRooms,
+        doneItems,
+        resolvedItems,
+        totalItems: fItems.length,
+        pctItems
+      };
+    }
+
     function renderKpi() {
-      const roomKeys = new Set(items.map(i => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
+      const roomMap = new Map();
+      for (const i of items) {
+        const k = makeKey(i.floor, i.noRuangan, i.namaRuangan);
+        if (!roomMap.has(k)) roomMap.set(k, { total: 0, resolved: 0 });
+        const st = roomMap.get(k);
+        st.total += 1;
+        if (isRowResolved(i)) st.resolved += 1;
+      }
+      let completedRooms = 0;
+      for (const st of roomMap.values()) {
+        if (st.total > 0 && st.resolved === st.total) completedRooms += 1;
+      }
+
+      const resolved = items.filter(isRowResolved).length;
       const done = items.filter(i => i.done).length;
-      const pct = items.length ? ((done / items.length) * 100).toFixed(1) : "0.0";
-      document.getElementById("kpiRooms").textContent = roomKeys.size.toLocaleString("id-ID");
+      const pct = items.length ? ((resolved / items.length) * 100).toFixed(1) : "0.0";
+      document.getElementById("kpiRooms").textContent = `${completedRooms} / ${roomMap.size}`;
       document.getElementById("kpiTotal").textContent = items.length.toLocaleString("id-ID");
       document.getElementById("kpiDone").textContent = done.toLocaleString("id-ID");
       document.getElementById("kpiPct").textContent = `${pct}%`;
@@ -331,16 +390,13 @@
       const wrap = document.getElementById("floorCards");
       wrap.innerHTML = "";
       for (const fl of FLOORS) {
-        const fItems = items.filter(i => i.floor === fl);
-        const roomSet = new Set(fItems.map(i => makeKey(i.floor, i.noRuangan, i.namaRuangan)));
-        const doneCount = fItems.filter(i => i.done).length;
-        const pct = fItems.length ? Math.round((doneCount / fItems.length) * 100) : 0;
+        const st = getRoomStatsByFloor(fl);
         const card = document.createElement("div");
         card.className = `floor-card ${selectedFloor === fl ? "active" : ""}`;
         card.innerHTML = `
-          <div class="floor-head"><strong>${fl}</strong><span class="pct-pill">${pct}%</span></div>
-          <div class="room-meta">${roomSet.size} ruangan • ${doneCount} / ${fItems.length} selesai</div>
-          <div class="bar"><i style="width:${pct}%"></i></div>
+          <div class="floor-head"><strong>${fl}</strong><span class="pct-pill">${st.pctItems}%</span></div>
+          <div class="room-meta"><strong>${st.completedRooms} / ${st.totalRooms}</strong> ruangan selesai • ${st.doneItems} selesai (${st.resolvedItems}/${st.totalItems} terpenuhi)</div>
+          <div class="bar"><i style="width:${st.pctItems}%"></i></div>
         `;
         card.addEventListener("click", () => {
           document.getElementById("filterFloor").value = fl;
@@ -390,7 +446,8 @@
           if (fRoom !== "ALL" && k !== fRoom) return false;
           if (fDisp !== "ALL" && it.disiplin !== fDisp) return false;
           if (fStat === "Selesai" && !it.done) return false;
-          if (fStat === "Belum" && it.done) return false;
+          if (fStat === "Tidak Ada" && !it.na) return false;
+          if (fStat === "Belum" && (it.done || it.na)) return false;
           if (onlyWithFoto && !it.foto) return false;
           if (q) return `${it.floor} ${it.noRuangan} ${it.namaRuangan} ${it.disiplin} ${it.item} ${it.catatan}`.toLowerCase().includes(q);
           return true;
@@ -403,14 +460,18 @@
           roomMap.get(k).rows.push(it);
         }
 
-        const fDone = floorItems.filter(i => i.done).length;
-        const fPct = floorItems.length ? Math.round((fDone / floorItems.length) * 100) : 0;
+        const fStats = getRoomStatsByFloor(fl);
+        const fResolved = floorItems.filter(isRowResolved).length;
+        const fPct = floorItems.length ? Math.round((fResolved / floorItems.length) * 100) : 0;
 
         const sec = document.createElement("section");
         sec.className = "floor-section";
         sec.innerHTML = `
           <div class="floor-banner">
-            <div><strong>${fl}</strong><div class="room-meta" style="color:#cbd5e1;">${roomMap.size} ruangan • ${fDone} / ${floorItems.length} selesai (${fPct}%)</div></div>
+            <div>
+              <strong>${fl}</strong>
+              <div class="room-meta" style="color:#cbd5e1;">${fStats.completedRooms} / ${fStats.totalRooms} ruangan selesai • ${fResolved} / ${floorItems.length} item terpenuhi (${fPct}%)</div>
+            </div>
             <div class="floor-actions">
               <button type="button" class="btn light floor-expand">Buka Semua Ruang</button>
               <button type="button" class="btn light floor-collapse">Kecilkan Semua Ruang</button>
@@ -424,15 +485,16 @@
 
         for (const rm of roomMap.values()) {
           const isOpen = expandedRooms.has(rm.key);
-          const rDone = rm.rows.filter(x => x.done).length;
-          const rPct = rm.rows.length ? Math.round((rDone / rm.rows.length) * 100) : 0;
+          const rResolved = rm.rows.filter(isRowResolved).length;
+          const rPct = rm.rows.length ? Math.round((rResolved / rm.rows.length) * 100) : 0;
+          const roomDone = rm.rows.length > 0 && rResolved === rm.rows.length;
           const block = document.createElement("div");
           block.className = "room-block";
           block.innerHTML = `
             <div class="room-header ${rm.key === activeRoomKey ? "active-room" : ""}">
-              <div><strong>${escapeHtml(rm.name)}</strong><div class="room-meta">No. ${escapeHtml(rm.code)}</div></div>
+              <div><strong>${escapeHtml(rm.name)}</strong><div class="room-meta">No. ${escapeHtml(rm.code)} ${roomDone ? "• <strong>Selesai</strong>" : ""}</div></div>
               <div style="display:flex;align-items:center;gap:8px;">
-                <span class="room-meta">${rDone} / ${rm.rows.length} selesai</span>
+                <span class="room-meta">${rResolved} / ${rm.rows.length} terpenuhi</span>
                 <span class="pct-pill">${rPct}%</span>
                 <button type="button" class="btn-foto toggle-btn">${isOpen ? "Kecilkan" : "Buka"}</button>
               </div>
@@ -449,43 +511,75 @@
             const tWrap = document.createElement("div");
             tWrap.className = "table-wrap";
             const tbl = document.createElement("table");
-            tbl.innerHTML = `<thead><tr><th style="width:44px;">Cek</th><th>Disiplin</th><th>Item Pekerjaan</th><th>Status</th><th>Tgl Selesai</th><th>Catatan</th><th>Foto Lapangan</th></tr></thead><tbody></tbody>`;
+            tbl.innerHTML = `<thead><tr><th style="width:120px;">Cek / Tdk Ada</th><th>Disiplin</th><th>Item Pekerjaan</th><th>Status</th><th>Tgl Selesai</th><th>Catatan</th><th>Foto Lapangan</th></tr></thead><tbody></tbody>`;
             const tbody = tbl.querySelector("tbody");
             for (const row of rm.rows) {
+              const statusText = row.na ? "Tidak Ada" : (row.done ? "Selesai" : "Belum");
+              const statusClass = row.na ? "na" : (row.done ? "done" : "pending");
+              const noteVal = row.na && !row.catatan ? "Tidak ada" : row.catatan;
+
               const tr = document.createElement("tr");
               tr.innerHTML = `
-                <td><input type="checkbox" ${row.done ? "checked" : ""} /></td>
+                <td>
+                  <div class="chk-wrap">
+                    <input type="checkbox" class="chk-done" ${row.done ? "checked" : ""} title="Selesai" />
+                    <label><input type="checkbox" class="chk-na" ${row.na ? "checked" : ""} /> Tdk Ada</label>
+                  </div>
+                </td>
                 <td>${escapeHtml(row.disiplin)}</td>
                 <td>${escapeHtml(row.item)}</td>
-                <td><span class="status-badge ${row.done ? "done" : "pending"}">${row.done ? "Selesai" : "Belum"}</span></td>
+                <td><span class="status-badge ${statusClass}">${statusText}</span></td>
                 <td>${escapeHtml(row.tanggalSelesai || "-")}</td>
-                <td><input class="inp-inline" type="text" placeholder="Catatan" value="${escapeHtml(row.catatan)}" /></td>
+                <td><input class="inp-inline" type="text" placeholder="Catatan" value="${escapeHtml(noteVal)}" /></td>
                 <td>
                   ${row.foto ? `<a href="${escapeHtml(row.foto)}" target="_blank" rel="noopener"><img class="thumb" src="${escapeHtml(row.foto)}" alt="Foto" /></a>` : ""}
                   <button type="button" class="btn-foto">${row.foto ? "Ganti Foto" : "+ Foto"}</button>
                 </td>
               `;
-              tr.querySelector('input[type="checkbox"]').addEventListener("change", async e => {
-                row.done = e.target.checked;
-                if (row.done && !row.tanggalSelesai) row.tanggalSelesai = new Date().toISOString().slice(0, 10);
-                saveDraft(row); render();
+
+              const syncRow = async () => {
+                saveDraft(row);
+                render();
+                const apiStatus = row.na ? "Tidak Ada" : (row.done ? "Selesai" : "Belum Selesai");
                 try {
-                  const res = await postToApi({ ID: row.id, Status: row.done ? "Selesai" : "Belum Selesai", "Tanggal Selesai": row.tanggalSelesai, Catatan: row.catatan }, true);
+                  const res = await postToApi({
+                    ID: row.id,
+                    Status: apiStatus,
+                    "Tanggal Selesai": row.tanggalSelesai,
+                    Catatan: row.catatan
+                  }, true);
                   setNotice(res.opaque ? "Update terkirim ke Sheet (mode kompatibilitas HP). Klik Refresh untuk memastikan." : "");
                 } catch (err) {
                   setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true);
                 }
-              });
-              tr.querySelector('input[type="text"]').addEventListener("change", async e => {
-                row.catatan = e.target.value;
-                saveDraft(row); render();
-                try {
-                  const res = await postToApi({ ID: row.id, Status: row.done ? "Selesai" : "Belum Selesai", "Tanggal Selesai": row.tanggalSelesai, Catatan: row.catatan }, true);
-                  setNotice(res.opaque ? "Catatan terkirim ke Sheet (mode kompatibilitas HP)." : "");
-                } catch (err) {
-                  setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true);
+              };
+
+              tr.querySelector(".chk-done").addEventListener("change", async e => {
+                row.done = e.target.checked;
+                if (row.done) {
+                  row.na = false;
+                  if (!row.tanggalSelesai) row.tanggalSelesai = new Date().toISOString().slice(0, 10);
                 }
+                await syncRow();
               });
+
+              tr.querySelector(".chk-na").addEventListener("change", async e => {
+                row.na = e.target.checked;
+                if (row.na) {
+                  row.done = false;
+                  row.tanggalSelesai = "";
+                  if (!row.catatan.trim()) row.catatan = "Tidak ada";
+                } else if (row.catatan.trim().toLowerCase() === "tidak ada") {
+                  row.catatan = "";
+                }
+                await syncRow();
+              });
+
+              tr.querySelector(".inp-inline").addEventListener("change", async e => {
+                row.catatan = e.target.value;
+                await syncRow();
+              });
+
               tr.querySelector(".btn-foto").addEventListener("click", () => {
                 pendingFotoItemId = row.id;
                 document.getElementById("fotoInput").click();
@@ -513,7 +607,8 @@
         const code = normCode(r.noRuangan).padStart(3, "0");
         const key = `${code}::${r.namaRuangan}`;
         if (!roomMap.has(key)) roomMap.set(key, { code, name: r.namaRuangan, checks: new Map() });
-        roomMap.get(key).checks.set(item, Boolean(r.done));
+        const state = r.na ? "NA" : (r.done ? "DONE" : "");
+        roomMap.get(key).checks.set(item, state);
       }
 
       const itemCols = Array.from(colMeta.entries())
@@ -531,6 +626,7 @@
       const grpFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
       const hdrFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDBEAFE" } };
       const doneFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF92D050" } };
+      const naFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
       const zebraFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
 
       const thinBorder = {
@@ -612,12 +708,13 @@
 
           itemCols.forEach(([it], idx) => {
             const cell = row.getCell(3 + idx);
-            const done = rm.checks.get(it);
-            cell.value = done ? "√" : "";
+            const state = rm.checks.get(it);
+            cell.value = state === "DONE" ? "√" : (state === "NA" ? "N/A" : "");
             cell.alignment = { horizontal: "center", vertical: "middle" };
-            cell.font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
+            cell.font = { bold: true, size: state === "NA" ? 8 : 10, color: { argb: state === "NA" ? "FF475569" : "FF0F172A" } };
             cell.border = thinBorder;
-            if (done) cell.fill = doneFill;
+            if (state === "DONE") cell.fill = doneFill;
+            else if (state === "NA") cell.fill = naFill;
           });
         });
 
@@ -655,7 +752,12 @@
         const groupTh = groups.map(g => `<th colspan="${g.items.length}" class="grp">${escapeHtml(g.disp)}</th>`).join("");
         const itemTh = itemCols.map(([it]) => `<th class="sub">${escapeHtml(it)}</th>`).join("");
         const rowsHtml = rooms.map((rm, rIdx) => {
-          const cells = itemCols.map(([it]) => (rm.checks.get(it) ? `<td class="chk done">√</td>` : `<td class="chk"></td>`)).join("");
+          const cells = itemCols.map(([it]) => {
+            const st = rm.checks.get(it);
+            if (st === "DONE") return `<td class="chk done">√</td>`;
+            if (st === "NA") return `<td class="chk na">N/A</td>`;
+            return `<td class="chk"></td>`;
+          }).join("");
           return `<tr class="${rIdx % 2 === 1 ? "zebra" : ""}"><td class="no">${escapeHtml(rm.code)}</td><td class="room">${escapeHtml(rm.name)}</td>${cells}</tr>`;
         }).join("");
 
@@ -704,6 +806,7 @@
     td.room { white-space: nowrap; }
     td.chk { text-align: center; font-weight: 700; }
     td.chk.done { background: #92d050; color: #0f172a; }
+    td.chk.na { background: #e2e8f0; color: #475569; font-size: 5.8pt; }
   </style>
 </head>
 <body>
