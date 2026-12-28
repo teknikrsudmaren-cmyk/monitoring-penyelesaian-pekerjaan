@@ -216,16 +216,30 @@
       }
     }
 
-    async function postToApi(payload) {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload),
-        redirect: "follow"
-      });
-      const json = JSON.parse(await res.text());
-      if (!json.ok) throw new Error(json.error || "Gagal sinkron ke Sheet");
-      return json;
+    async function postToApi(payload, allowOpaqueFallback = true) {
+      const body = JSON.stringify(payload);
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body,
+          redirect: "follow"
+        });
+        const text = await res.text();
+        const json = JSON.parse(text);
+        if (!json.ok) throw new Error(json.error || "Gagal sinkron ke Sheet");
+        return json;
+      } catch (err) {
+        if (!allowOpaqueFallback) throw err;
+        // Fallback untuk browser HP bila respons CORS redirect Apps Script diblokir padahal POST sudah masuk ke server
+        await fetch(API_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body
+        });
+        return { ok: true, opaque: true };
+      }
     }
 
     function normalizeRows(rows) {
@@ -455,14 +469,22 @@
                 row.done = e.target.checked;
                 if (row.done && !row.tanggalSelesai) row.tanggalSelesai = new Date().toISOString().slice(0, 10);
                 saveDraft(row); render();
-                try { await postToApi({ ID: row.id, Status: row.done ? "Selesai" : "Belum Selesai", "Tanggal Selesai": row.tanggalSelesai, Catatan: row.catatan }); }
-                catch (err) { setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true); }
+                try {
+                  const res = await postToApi({ ID: row.id, Status: row.done ? "Selesai" : "Belum Selesai", "Tanggal Selesai": row.tanggalSelesai, Catatan: row.catatan }, true);
+                  setNotice(res.opaque ? "Update terkirim ke Sheet (mode kompatibilitas HP). Klik Refresh untuk memastikan." : "");
+                } catch (err) {
+                  setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true);
+                }
               });
               tr.querySelector('input[type="text"]').addEventListener("change", async e => {
                 row.catatan = e.target.value;
                 saveDraft(row); render();
-                try { await postToApi({ ID: row.id, Status: row.done ? "Selesai" : "Belum Selesai", "Tanggal Selesai": row.tanggalSelesai, Catatan: row.catatan }); }
-                catch (err) { setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true); }
+                try {
+                  const res = await postToApi({ ID: row.id, Status: row.done ? "Selesai" : "Belum Selesai", "Tanggal Selesai": row.tanggalSelesai, Catatan: row.catatan }, true);
+                  setNotice(res.opaque ? "Catatan terkirim ke Sheet (mode kompatibilitas HP)." : "");
+                } catch (err) {
+                  setNotice("Draft tersimpan lokal, gagal sync ke Sheet: " + err.message, true);
+                }
               });
               tr.querySelector(".btn-foto").addEventListener("click", () => {
                 pendingFotoItemId = row.id;
@@ -730,7 +752,7 @@
           const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
           row.foto = dataUrl; saveDraft(row); render();
           try {
-            const resp = await postToApi({ action: "upload_photo", ID: row.id, fileName: file.name, mimeType: file.type || "image/jpeg", base64 });
+            const resp = await postToApi({ action: "upload_photo", ID: row.id, fileName: file.name, mimeType: file.type || "image/jpeg", base64 }, false);
             if (resp?.url) { row.foto = resp.url; saveDraft(row); render(); }
           } catch (err) {
             setNotice("Foto tersimpan lokal, gagal upload ke Drive: " + err.message, true);
