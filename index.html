@@ -60,8 +60,21 @@
     .denah-panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
     .denah-panel.open { display: block; }
     .denah-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .denah-stage { position: relative; width: 100%; background: #0f172a; border: 1px solid var(--line); border-radius: 6px; overflow: auto; max-height: 540px; }
-    .denah-stage img { display: block; width: 100%; height: auto; user-select: none; }
+    .denah-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .zoom-label {
+      font-size: 0.78rem; font-weight: 700; color: var(--ink); min-width: 52px; text-align: center;
+      background: #f1f5f9; border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px;
+    }
+    .denah-stage {
+      position: relative; width: 100%; background: #0f172a;
+      border: 1px solid var(--line); border-radius: 6px;
+      overflow: auto; max-height: 600px; cursor: grab; touch-action: pan-x pan-y;
+    }
+    .denah-stage.dragging { cursor: grabbing; }
+    .denah-stage img {
+      display: block; width: calc(100% * var(--zoom, 1)); max-width: none;
+      height: auto; user-select: none; -webkit-user-drag: none;
+    }
 
     .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     .filters input, .filters select { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 0.84rem; color: var(--ink); }
@@ -120,13 +133,17 @@
 
     <section class="floor-cards" id="floorCards"></section>
 
-    <section class="denah-panel" id="denahPanel">
+    <section class="denah-panel" id="denahPanel" style="--zoom:1;">
       <div class="denah-top">
         <div>
           <strong id="denahTitle">Denah LANTAI 1</strong>
-          <span id="denahSubtitle" style="margin-left:8px;font-size:0.82rem;color:var(--muted);">Tampilan denah lantai</span>
+          <span id="denahSubtitle" style="margin-left:8px;font-size:0.82rem;color:var(--muted);">Drag untuk geser • Scroll / cubit untuk zoom</span>
         </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <div class="denah-controls">
+          <button type="button" class="btn light" id="btnZoomOut">-</button>
+          <span class="zoom-label" id="zoomLabel">100%</span>
+          <button type="button" class="btn light" id="btnZoomIn">+</button>
+          <button type="button" class="btn light" id="btnZoomFit">Fit</button>
           <button type="button" class="btn light" data-floor="LANTAI 1">Lantai 1</button>
           <button type="button" class="btn light" data-floor="LANTAI 2">Lantai 2</button>
           <button type="button" class="btn light" data-floor="LANTAI 3">Lantai 3</button>
@@ -182,6 +199,11 @@
     let expandedRooms = new Set();
     let pendingFotoItemId = null;
     let onlyWithFoto = false;
+
+    let denahZoom = 1;
+    const DENAH_ZOOM_MIN = 1;
+    const DENAH_ZOOM_MAX = 5;
+    const DENAH_ZOOM_STEP = 0.35;
 
     const normCode = v => {
       const s = String(v || "").trim().replace(/^#/, "");
@@ -325,12 +347,105 @@
       setSyncStatus("Sumber: SAMPLE_ITEMS");
     }
 
+    function setDenahZoom(nextZoom, anchorClientX = null, anchorClientY = null) {
+      const stage = document.getElementById("denahStage");
+      const panel = document.getElementById("denahPanel");
+      const prevZoom = denahZoom;
+      denahZoom = Math.min(DENAH_ZOOM_MAX, Math.max(DENAH_ZOOM_MIN, Number(nextZoom.toFixed(2))));
+
+      const rect = stage.getBoundingClientRect();
+      const relX = anchorClientX !== null ? (stage.scrollLeft + (anchorClientX - rect.left)) / Math.max(prevZoom, 0.01) : 0;
+      const relY = anchorClientY !== null ? (stage.scrollTop + (anchorClientY - rect.top)) / Math.max(prevZoom, 0.01) : 0;
+
+      panel.style.setProperty("--zoom", String(denahZoom));
+      document.getElementById("zoomLabel").textContent = `${Math.round(denahZoom * 100)}%`;
+
+      if (anchorClientX !== null && anchorClientY !== null) {
+        requestAnimationFrame(() => {
+          stage.scrollLeft = relX * denahZoom - (anchorClientX - rect.left);
+          stage.scrollTop = relY * denahZoom - (anchorClientY - rect.top);
+        });
+      }
+    }
+
     function openFloorDenah(floor) {
       selectedFloor = floor;
+      const stage = document.getElementById("denahStage");
       document.getElementById("denahPanel").classList.add("open");
       document.getElementById("denahImg").src = FLOOR_IMAGES[floor];
       document.getElementById("denahTitle").textContent = `Denah ${floor}`;
-      document.getElementById("denahSubtitle").textContent = `Gambar denah ${floor}`;
+      document.getElementById("denahSubtitle").textContent = `Gambar denah ${floor} • Drag untuk geser, scroll/cubit untuk zoom`;
+      setDenahZoom(1);
+      stage.scrollLeft = 0;
+      stage.scrollTop = 0;
+    }
+
+    function bindDenahZoomPan() {
+      const stage = document.getElementById("denahStage");
+      document.getElementById("btnZoomIn").addEventListener("click", () => setDenahZoom(denahZoom + DENAH_ZOOM_STEP));
+      document.getElementById("btnZoomOut").addEventListener("click", () => setDenahZoom(denahZoom - DENAH_ZOOM_STEP));
+      document.getElementById("btnZoomFit").addEventListener("click", () => {
+        setDenahZoom(1);
+        stage.scrollLeft = 0;
+        stage.scrollTop = 0;
+      });
+
+      stage.addEventListener("wheel", e => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? DENAH_ZOOM_STEP : -DENAH_ZOOM_STEP;
+        setDenahZoom(denahZoom + delta, e.clientX, e.clientY);
+      }, { passive: false });
+
+      let isDragging = false;
+      let startX = 0, startY = 0, startScrollLeft = 0, startScrollTop = 0;
+
+      stage.addEventListener("mousedown", e => {
+        if (e.button !== 0) return;
+        isDragging = true;
+        stage.classList.add("dragging");
+        startX = e.clientX;
+        startY = e.clientY;
+        startScrollLeft = stage.scrollLeft;
+        startScrollTop = stage.scrollTop;
+      });
+
+      window.addEventListener("mousemove", e => {
+        if (!isDragging) return;
+        stage.scrollLeft = startScrollLeft - (e.clientX - startX);
+        stage.scrollTop = startScrollTop - (e.clientY - startY);
+      });
+
+      window.addEventListener("mouseup", () => {
+        if (!isDragging) return;
+        isDragging = false;
+        stage.classList.remove("dragging");
+      });
+
+      let pinchStartDist = 0;
+      let pinchStartZoom = 1;
+      const getTouchDist = touches => Math.hypot(
+        touches[0].clientX - touches[1].clientX,
+        touches[0].clientY - touches[1].clientY
+      );
+
+      stage.addEventListener("touchstart", e => {
+        if (e.touches.length === 2) {
+          pinchStartDist = getTouchDist(e.touches);
+          pinchStartZoom = denahZoom;
+        }
+      }, { passive: true });
+
+      stage.addEventListener("touchmove", e => {
+        if (e.touches.length === 2 && pinchStartDist > 0) {
+          e.preventDefault();
+          const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          const scale = getTouchDist(e.touches) / pinchStartDist;
+          setDenahZoom(pinchStartZoom * scale, midX, midY);
+        }
+      }, { passive: false });
+
+      stage.addEventListener("touchend", () => { pinchStartDist = 0; });
     }
 
     function getRoomStatsByFloor(floor) {
@@ -818,6 +933,8 @@
     }
 
     function bindEvents() {
+      bindDenahZoomPan();
+
       document.getElementById("btnDenah").addEventListener("click", () => {
         const p = document.getElementById("denahPanel");
         const willOpen = !p.classList.contains("open");
