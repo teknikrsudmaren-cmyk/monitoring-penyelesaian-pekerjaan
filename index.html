@@ -97,6 +97,7 @@
     .status-badge.na { background: #e2e8f0; color: #334155; }
     .chk-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
     .inp-inline { width: 100%; min-width: 130px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; font-size: 0.81rem; background: #fff; color: var(--ink); }
+    .inp-date { min-width: 126px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; font-size: 0.79rem; background: #fff; color: var(--ink); }
     .thumb { width: 46px; height: 34px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); vertical-align: middle; margin-right: 6px; }
     .btn-foto { padding: 4px 8px; font-size: 0.76rem; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 5px; cursor: pointer; }
     .notice { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; padding: 9px 12px; border-radius: 6px; font-size: 0.82rem; margin-bottom: 12px; display: none; }
@@ -190,7 +191,7 @@
     };
 
     const SAMPLE_ITEMS = [
-      { id: "CHK-0001", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. DINDING", done: true, na: false, tanggalSelesai: "2026-12-24", catatan: "", foto: "" }
+      { id: "CHK-0001", floor: "LANTAI 1", noRuangan: "#001", namaRuangan: "KORIDOR LAB CYTOTOXIC", disiplin: "ARSITEKTUR", item: "FIN. DINDING", done: true, na: false, tanggalSelesai: "2026-12-24", targetSelesai: "", catatan: "", foto: "" }
     ];
 
     let items = SAMPLE_ITEMS.map(x => ({ ...x }));
@@ -231,6 +232,7 @@
         done: row.done,
         na: row.na,
         tanggalSelesai: row.tanggalSelesai,
+        targetSelesai: row.targetSelesai,
         catatan: row.catatan,
         foto: row.foto && !row.foto.startsWith("data:") ? row.foto : ""
       };
@@ -244,6 +246,7 @@
         if (typeof x.na === "boolean") r.na = x.na;
         if (typeof x.done === "boolean") r.done = r.na ? false : x.done;
         if (typeof x.tanggalSelesai === "string") r.tanggalSelesai = x.tanggalSelesai;
+        if (typeof x.targetSelesai === "string") r.targetSelesai = x.targetSelesai;
         if (typeof x.catatan === "string") r.catatan = x.catatan;
         if (typeof x.foto === "string" && x.foto && !r.foto) r.foto = x.foto;
       }
@@ -291,6 +294,7 @@
             done,
             na,
             tanggalSelesai: formatDateShort(r["Tanggal Selesai"] || r.tanggalSelesai || ""),
+            targetSelesai: formatDateShort(r["Target Penyelesaian"] || r["Target Selesai"] || r.targetSelesai || ""),
             catatan: String(r.Catatan || r.catatan || "").trim(),
             foto: String(r.DOKUMENTASI || r["Foto URL"] || r.foto || "").trim()
           };
@@ -564,7 +568,7 @@
           if (fStat === "Tidak Ada" && !it.na) return false;
           if (fStat === "Belum" && (it.done || it.na)) return false;
           if (onlyWithFoto && !it.foto) return false;
-          if (q) return `${it.floor} ${it.noRuangan} ${it.namaRuangan} ${it.disiplin} ${it.item} ${it.catatan}`.toLowerCase().includes(q);
+          if (q) return `${it.floor} ${it.noRuangan} ${it.namaRuangan} ${it.disiplin} ${it.item} ${it.catatan} ${it.targetSelesai}`.toLowerCase().includes(q);
           return true;
         });
 
@@ -626,12 +630,13 @@
             const tWrap = document.createElement("div");
             tWrap.className = "table-wrap";
             const tbl = document.createElement("table");
-            tbl.innerHTML = `<thead><tr><th style="width:120px;">Cek / Tdk Ada</th><th>Disiplin</th><th>Item Pekerjaan</th><th>Status</th><th>Tgl Selesai</th><th>Catatan</th><th>Foto Lapangan</th></tr></thead><tbody></tbody>`;
+            tbl.innerHTML = `<thead><tr><th style="width:120px;">Cek / Tdk Ada</th><th>Disiplin</th><th>Item Pekerjaan</th><th>Status</th><th>Tgl Selesai</th><th>Target Selesai</th><th>Catatan</th><th>Foto Lapangan</th></tr></thead><tbody></tbody>`;
             const tbody = tbl.querySelector("tbody");
             for (const row of rm.rows) {
               const statusText = row.na ? "Tidak Ada" : (row.done ? "Selesai" : "Belum");
               const statusClass = row.na ? "na" : (row.done ? "done" : "pending");
               const noteVal = row.na && !row.catatan ? "Tidak ada" : row.catatan;
+              const isPending = !row.done && !row.na;
 
               const tr = document.createElement("tr");
               tr.innerHTML = `
@@ -645,6 +650,11 @@
                 <td>${escapeHtml(row.item)}</td>
                 <td><span class="status-badge ${statusClass}">${statusText}</span></td>
                 <td>${escapeHtml(row.tanggalSelesai || "-")}</td>
+                <td>
+                  ${isPending
+                    ? `<input class="inp-date" type="date" value="${escapeHtml(row.targetSelesai || "")}" title="Target penyelesaian" />`
+                    : escapeHtml(row.targetSelesai || "-")}
+                </td>
                 <td><input class="inp-inline" type="text" placeholder="Catatan" value="${escapeHtml(noteVal)}" /></td>
                 <td>
                   ${row.foto ? `<a href="${escapeHtml(row.foto)}" target="_blank" rel="noopener"><img class="thumb" src="${escapeHtml(row.foto)}" alt="Foto" /></a>` : ""}
@@ -661,6 +671,7 @@
                     ID: row.id,
                     Status: apiStatus,
                     "Tanggal Selesai": row.tanggalSelesai,
+                    "Target Penyelesaian": row.targetSelesai,
                     Catatan: row.catatan
                   }, true);
                   setNotice(res.opaque ? "Update terkirim ke Sheet (mode kompatibilitas HP). Klik Refresh untuk memastikan." : "");
@@ -673,6 +684,7 @@
                 row.done = e.target.checked;
                 if (row.done) {
                   row.na = false;
+                  row.targetSelesai = "";
                   if (!row.tanggalSelesai) row.tanggalSelesai = new Date().toISOString().slice(0, 10);
                 }
                 await syncRow();
@@ -683,12 +695,21 @@
                 if (row.na) {
                   row.done = false;
                   row.tanggalSelesai = "";
+                  row.targetSelesai = "";
                   if (!row.catatan.trim()) row.catatan = "Tidak ada";
                 } else if (row.catatan.trim().toLowerCase() === "tidak ada") {
                   row.catatan = "";
                 }
                 await syncRow();
               });
+
+              const targetInp = tr.querySelector(".inp-date");
+              if (targetInp) {
+                targetInp.addEventListener("change", async e => {
+                  row.targetSelesai = formatDateShort(e.target.value);
+                  await syncRow();
+                });
+              }
 
               tr.querySelector(".inp-inline").addEventListener("change", async e => {
                 row.catatan = e.target.value;
@@ -721,9 +742,14 @@
 
         const code = normCode(r.noRuangan).padStart(3, "0");
         const key = `${code}::${r.namaRuangan}`;
-        if (!roomMap.has(key)) roomMap.set(key, { code, name: r.namaRuangan, checks: new Map() });
-        const state = r.na ? "NA" : (r.done ? "DONE" : "");
-        roomMap.get(key).checks.set(item, state);
+        if (!roomMap.has(key)) roomMap.set(key, { code, name: r.namaRuangan, checks: new Map(), targets: new Map(), maxTarget: "" });
+        const rm = roomMap.get(key);
+        const state = r.na ? "NA" : (r.done ? "DONE" : "PENDING");
+        rm.checks.set(item, state);
+
+        const tgt = !r.done && !r.na ? formatDateShort(r.targetSelesai) : "";
+        rm.targets.set(item, tgt);
+        if (tgt && (!rm.maxTarget || tgt > rm.maxTarget)) rm.maxTarget = tgt;
       }
 
       const itemCols = Array.from(colMeta.entries())
@@ -742,6 +768,7 @@
       const hdrFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDBEAFE" } };
       const doneFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF92D050" } };
       const naFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2E8F0" } };
+      const pendingFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } };
       const zebraFill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF8FAFC" } };
 
       const thinBorder = {
@@ -755,8 +782,8 @@
         const { floorRows, itemCols, rooms } = buildMatrixByFloor(fl);
         if (!floorRows.length) continue;
 
-        const ws = wb.addWorksheet(fl, { views: [{ state: "frozen", xSplit: 2, ySplit: 4 }] });
-        const totalCols = 2 + itemCols.length;
+        const ws = wb.addWorksheet(fl, { views: [{ state: "frozen", xSplit: 3, ySplit: 4 }] });
+        const totalCols = 3 + itemCols.length;
 
         ws.mergeCells(1, 1, 1, totalCols);
         const titleCell = ws.getCell(1, 1);
@@ -766,7 +793,7 @@
         titleCell.alignment = { horizontal: "center", vertical: "middle" };
         ws.getRow(1).height = 26;
 
-        ws.mergeCells(2, 1, 2, 2);
+        ws.mergeCells(2, 1, 2, 3);
         const flCell = ws.getCell(2, 1);
         flCell.value = fl;
         flCell.font = { bold: true, color: { argb: "FF0F172A" }, size: 10 };
@@ -775,7 +802,7 @@
 
         const groups = [];
         itemCols.forEach(([item, disp], idx) => {
-          const colIdx = 3 + idx;
+          const colIdx = 4 + idx;
           const last = groups[groups.length - 1];
           if (last && last.disp === disp) last.end = colIdx;
           else groups.push({ disp, start: colIdx, end: colIdx });
@@ -794,7 +821,7 @@
 
         const hdrRow = ws.getRow(4);
         hdrRow.height = 28;
-        ["NO", "NAMA RUANGAN", ...itemCols.map(([it]) => it)].forEach((h, i) => {
+        ["NO", "NAMA RUANGAN", "TARGET PENYELESAIAN", ...itemCols.map(([it]) => it)].forEach((h, i) => {
           const cell = hdrRow.getCell(i + 1);
           cell.value = h;
           cell.font = { bold: true, color: { argb: "FF0F3561" }, size: 9 };
@@ -821,21 +848,40 @@
           cRm.border = thinBorder;
           if (rIdx % 2 === 1) cRm.fill = zebraFill;
 
+          const cTgt = row.getCell(3);
+          cTgt.value = rm.maxTarget || "-";
+          cTgt.alignment = { horizontal: "center", vertical: "middle" };
+          cTgt.font = { bold: Boolean(rm.maxTarget), size: 8.5, color: { argb: rm.maxTarget ? "FF713F12" : "FF64748B" } };
+          cTgt.border = thinBorder;
+          if (rm.maxTarget) cTgt.fill = pendingFill;
+          else if (rIdx % 2 === 1) cTgt.fill = zebraFill;
+
           itemCols.forEach(([it], idx) => {
-            const cell = row.getCell(3 + idx);
+            const cell = row.getCell(4 + idx);
             const state = rm.checks.get(it);
-            cell.value = state === "DONE" ? "√" : (state === "NA" ? "N/A" : "");
-            cell.alignment = { horizontal: "center", vertical: "middle" };
-            cell.font = { bold: true, size: state === "NA" ? 8 : 10, color: { argb: state === "NA" ? "FF475569" : "FF0F172A" } };
+            const tgt = rm.targets.get(it) || "";
+            if (state === "DONE") {
+              cell.value = "√";
+              cell.font = { bold: true, size: 10, color: { argb: "FF0F172A" } };
+              cell.fill = doneFill;
+            } else if (state === "NA") {
+              cell.value = "N/A";
+              cell.font = { bold: true, size: 8, color: { argb: "FF475569" } };
+              cell.fill = naFill;
+            } else {
+              cell.value = tgt || "";
+              cell.font = { bold: Boolean(tgt), size: 7.5, color: { argb: "FF713F12" } };
+              cell.fill = pendingFill;
+            }
+            cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
             cell.border = thinBorder;
-            if (state === "DONE") cell.fill = doneFill;
-            else if (state === "NA") cell.fill = naFill;
           });
         });
 
         ws.getColumn(1).width = 9;
         ws.getColumn(2).width = 36;
-        for (let c = 3; c <= totalCols; c++) ws.getColumn(c).width = 16;
+        ws.getColumn(3).width = 18;
+        for (let c = 4; c <= totalCols; c++) ws.getColumn(c).width = 16;
       }
 
       const buf = await wb.xlsx.writeBuffer();
@@ -869,21 +915,22 @@
         const rowsHtml = rooms.map((rm, rIdx) => {
           const cells = itemCols.map(([it]) => {
             const st = rm.checks.get(it);
+            const tgt = rm.targets.get(it) || "";
             if (st === "DONE") return `<td class="chk done">√</td>`;
             if (st === "NA") return `<td class="chk na">N/A</td>`;
-            return `<td class="chk"></td>`;
+            return `<td class="chk pending">${escapeHtml(tgt)}</td>`;
           }).join("");
-          return `<tr class="${rIdx % 2 === 1 ? "zebra" : ""}"><td class="no">${escapeHtml(rm.code)}</td><td class="room">${escapeHtml(rm.name)}</td>${cells}</tr>`;
+          return `<tr class="${rIdx % 2 === 1 ? "zebra" : ""}"><td class="no">${escapeHtml(rm.code)}</td><td class="room">${escapeHtml(rm.name)}</td><td class="target ${rm.maxTarget ? "has-target" : ""}">${escapeHtml(rm.maxTarget || "-")}</td>${cells}</tr>`;
         }).join("");
 
         return `
           <div class="page ${idx > 0 ? "break" : ""}">
             <div class="title">MONITORING PENYELESAIAN PEKERJAAN</div>
             <table>
-              <colgroup><col class="col-no" /><col class="col-room" />${itemCols.map(() => `<col />`).join("")}</colgroup>
+              <colgroup><col class="col-no" /><col class="col-room" /><col class="col-target" />${itemCols.map(() => `<col />`).join("")}</colgroup>
               <thead>
-                <tr><th colspan="2" class="floor-banner">${escapeHtml(fl)}</th>${groupTh}</tr>
-                <tr><th class="meta-h">NO</th><th class="meta-h">NAMA RUANGAN</th>${itemTh}</tr>
+                <tr><th colspan="3" class="floor-banner">${escapeHtml(fl)}</th>${groupTh}</tr>
+                <tr><th class="meta-h">NO</th><th class="meta-h">NAMA RUANGAN</th><th class="meta-h">TARGET PENYELESAIAN</th>${itemTh}</tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
             </table>
@@ -909,9 +956,10 @@
     .page.break { page-break-before: always; }
     .title { background: #0f3561; color: #fff; font-weight: 700; font-size: 11pt; text-align: center; padding: 6px 8px; border: 1px solid #0f3561; }
     table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    col.col-no { width: 42px; }
-    col.col-room { width: 165px; }
-    th, td { border: 1px solid #94a3b8; padding: 3px 4px; font-size: 6.5pt; overflow: hidden; text-overflow: ellipsis; }
+    col.col-no { width: 38px; }
+    col.col-room { width: 145px; }
+    col.col-target { width: 78px; }
+    th, td { border: 1px solid #94a3b8; padding: 3px 4px; font-size: 6.2pt; overflow: hidden; text-overflow: ellipsis; }
     th.floor-banner { background: #fce4d6; color: #0f172a; font-size: 8pt; font-weight: 700; text-align: left; padding-left: 8px; }
     th.grp { background: #e2e8f0; color: #0f172a; font-weight: 700; text-align: center; }
     th.sub { background: #f8fafc; color: #0f172a; font-weight: 700; text-align: center; white-space: normal; line-height: 1.1; }
@@ -919,9 +967,12 @@
     tr.zebra td.no, tr.zebra td.room { background: #f8fafc; }
     td.no { text-align: center; font-weight: 700; }
     td.room { white-space: nowrap; }
+    td.target { text-align: center; font-size: 5.8pt; color: #64748b; }
+    td.target.has-target { background: #fef08a; color: #713f12; font-weight: 700; }
     td.chk { text-align: center; font-weight: 700; }
     td.chk.done { background: #92d050; color: #0f172a; }
     td.chk.na { background: #e2e8f0; color: #475569; font-size: 5.8pt; }
+    td.chk.pending { background: #fef08a; color: #713f12; font-size: 5.2pt; }
   </style>
 </head>
 <body>
